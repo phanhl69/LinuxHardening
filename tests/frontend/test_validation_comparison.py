@@ -1,29 +1,19 @@
-"""Comparison envelope validation tests."""
+"""Check comparison envelopes independently of the run pair."""
 import pytest
 
 from data_loader import ValidationError, validate_comparison
 
 
 def test_valid_comparison(demo_comparison):
-    validate_comparison(demo_comparison)
+    assert validate_comparison(demo_comparison) is demo_comparison
 
 
-def test_bad_comparable_rejected(demo_comparison):
-    data = dict(demo_comparison)
-    data["comparable"] = "maybe"
+@pytest.mark.parametrize("field,value", [
+    ("comparable", "maybe"),
+    ("before_run_id", "not-a-uuid"),
+    ("delta_pass_rate_pp", float("nan")),
+])
+def test_invalid_comparison(demo_comparison, field, value):
+    demo_comparison[field] = value
     with pytest.raises(ValidationError):
-        validate_comparison(data)
-
-
-def test_bad_run_id_rejected(demo_comparison):
-    data = dict(demo_comparison)
-    data["before_run_id"] = "not-a-uuid"
-    with pytest.raises(ValidationError):
-        validate_comparison(data)
-
-
-def test_nan_delta_rejected(demo_comparison):
-    data = dict(demo_comparison)
-    data["delta_pass_rate_pp"] = float("nan")
-    with pytest.raises(ValidationError):
-        validate_comparison(data)
+        validate_comparison(demo_comparison)

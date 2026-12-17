@@ -61,7 +61,7 @@ def verify_comparison(before, after, data):
     validate_comparison(data)
     for phase, run in (("before", before), ("after", after)):
         require(data[phase + "_run_id"] == run["run_id"], "Comparison references another run.")
-    require(data["comparable"] != "no", ["Backend marked this pair incomparable.", *data["reasons"]])
+    require(data["comparable"] != "no", " • ".join(["Backend marked this pair incomparable.", *data["reasons"]]))
     require(not data["reasons"], "Conflicting comparison reasons.")
     for phase, run in (("before", before), ("after", after)):
         summary = data[phase + "_summary"]

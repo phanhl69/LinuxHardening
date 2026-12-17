@@ -1,18 +1,17 @@
-"""Sanitized report exports: HTML summary and CSV, plus unchanged JSON download.
+"""Sanitized HTML and CSV reports for validated inputs.
 
 All values are escaped (no raw HTML from data) and CSV cells are guarded
 against spreadsheet formula injection (=, +, -, @ prefixes).
 """
-from __future__ import annotations
-
 import csv
 import io
-import json
 import re
 from typing import Any
 
 from comparison import denominators, verify_comparison
 from formatting import (
+    CIS_URL,
+    TENABLE_URL,
     DOMAIN_LABELS,
     STATUS_COLORS,
     STATUS_EXPLANATIONS,
@@ -22,9 +21,6 @@ from formatting import (
     safe_text,
     verification_note,
 )
-
-_CIS_OFFICIAL_URL = "https://www.cisecurity.org/benchmark/ubuntu_linux"
-_TENABLE_URL = "https://www.tenable.com/audits/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server"
 
 CSV_COLUMNS = [
     "check_id", "cis_id", "cis_title", "domain", "status", "reason", "expected_condition",
@@ -44,36 +40,21 @@ def csv_safe(value: Any) -> str:
     return s
 
 
-def _rows(run: dict):
-    for r in run.get("results", []):
-        yield {
-            **{field: run[field] for field in CSV_COLUMNS if field in run},
-            "scope": "Selected controls only. Supplemental findings are non-scored.",
-            "check_id": r.get("check_id", ""),
-            "cis_id": r.get("cis_id", ""),
-            "cis_title": r.get("cis_title", ""),
-            "domain": DOMAIN_LABELS.get(r.get("domain"), str(r.get("domain", ""))),
-            "status": r.get("status", ""),
-            "reason": r.get("reason", ""),
-            "expected_condition": r.get("expected_condition", ""),
-            "na_reason": r.get("na_reason") or "",
-            "error_detail": r.get("error_detail") or "",
-            "remediation_concept": r.get("remediation_concept", ""),
-            "assessment_type": r.get("assessment_type", ""),
-            "verification_status": r.get("verification_status", ""),
-            "partial_scan": "yes" if r.get("partial_scan") else "no",
-            "confirmed_violations": " | ".join(r.get("confirmed_violations") or []),
-            "supplemental_findings": " | ".join(r.get("supplemental_findings") or []),
-            "source_refs": " | ".join(r.get("source_refs") or []),
-        }
-
-
 def run_to_csv(run: dict) -> str:
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(CSV_COLUMNS)
-    for row in _rows(run):
-        writer.writerow([csv_safe(row[c]) for c in CSV_COLUMNS])
+    for result in run["results"]:
+        # Only columns in the explicit export list leave this function.
+        row = {
+            **run, **result,
+            "scope": "Selected controls only. Supplemental findings are non-scored.",
+            "domain": DOMAIN_LABELS[result["domain"]],
+            "partial_scan": "yes" if result["partial_scan"] else "no",
+        }
+        for key in ("confirmed_violations", "supplemental_findings", "source_refs"):
+            row[key] = " | ".join(result[key])
+        writer.writerow([csv_safe(row[key]) for key in CSV_COLUMNS])
     return buf.getvalue()
 
 
@@ -87,16 +68,16 @@ def _status_badge(status: str) -> str:
 
 def run_to_html(run: dict) -> str:
     """Readable standalone HTML summary. All dynamic values escaped."""
-    s = run.get("scoring_summary", {})
-    counts = s.get("counts", {})
+    s = run["scoring_summary"]
+    counts = s["counts"]
     rows_html = []
-    for r in run.get("results", []):
-        na = (f'<div class="na">N/A reason: {safe_text(r.get("na_reason"))}</div>'
-              if r.get("na_reason") else "")
-        err = (f'<div class="err">Error detail: {safe_text(r.get("error_detail"))}</div>'
-               if r.get("error_detail") else "")
+    for r in run["results"]:
+        na = (f'<div class="na">N/A reason: {safe_text(r["na_reason"])}</div>'
+              if r["na_reason"] else "")
+        err = (f'<div class="err">Error detail: {safe_text(r["error_detail"])}</div>'
+               if r["error_detail"] else "")
         supp = ""
-        if r.get("supplemental_findings"):
+        if r["supplemental_findings"]:
             supp = ('<div class="supp">Supplemental (non-scored): '
                     + safe_text(" | ".join(r["supplemental_findings"])) + "</div>")
         if r["partial_scan"]:
@@ -105,21 +86,21 @@ def run_to_html(run: dict) -> str:
             err += "<div>Confirmed violations · " + safe_text(" | ".join(r["confirmed_violations"])) + "</div>"
         rows_html.append(
             "<tr>"
-            f"<td>{safe_text(r.get('check_id'))}</td>"
-            f"<td>{safe_text(r.get('cis_id'))}</td>"
-            f"<td>{safe_text(r.get('cis_title'))}</td>"
-            f"<td>{safe_text(DOMAIN_LABELS.get(r.get('domain'), r.get('domain')))}</td>"
-            f"<td>{_status_badge(r.get('status', ''))}</td>"
-            f"<td>{safe_text(r.get('reason'))}{na}{err}{supp}<div>{safe_text(r['verification_status'])}</div></td>"
-            f"<td>{safe_text(r.get('remediation_concept'))}</td>"
+            f"<td>{safe_text(r['check_id'])}</td>"
+            f"<td>{safe_text(r['cis_id'])}</td>"
+            f"<td>{safe_text(r['cis_title'])}</td>"
+            f"<td>{safe_text(DOMAIN_LABELS[r['domain']])}</td>"
+            f"<td>{_status_badge(r['status'])}</td>"
+            f"<td>{safe_text(r['reason'])}{na}{err}{supp}<div>{safe_text(r['verification_status'])}</div></td>"
+            f"<td>{safe_text(r['remediation_concept'])}</td>"
             "</tr>"
         )
 
     count_cells = "".join(
         f"<td>{safe_text(counts.get(st, 0))} {safe_text(st)}</td>" for st in STATUS_ORDER
     )
-    origin = safe_text(run.get("data_origin", "unknown"))
-    demo_badge = "" if run.get("data_origin") == "lab" else (
+    origin = safe_text(run["data_origin"])
+    demo_badge = "" if run["data_origin"] == "lab" else (
         '<span class="demo">DEMO / SYNTHETIC DATA</span>')
     disclaimer = (
         "<h2>Disclaimer</h2><p>This assessment covers selected controls only. "
@@ -131,7 +112,7 @@ def run_to_html(run: dict) -> str:
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>CLSA Assessment Report - {safe_text(run.get('run_id'))}</title>
+<title>CLSA Assessment Report - {safe_text(run['run_id'])}</title>
 <style>
 body{{font-family:system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem;color:#1a1a1a}}
 h1{{font-size:1.4rem}} h2{{font-size:1.1rem;margin-top:1.5rem}}
@@ -145,17 +126,17 @@ th{{background:#f2f2f2}} .na,.err,.supp{{font-size:0.8em;color:#555;margin-top:4
 <div class="meta">
 <b>Tool:</b> {safe_text(run['tool_version'])} &nbsp; <b>Started:</b> {safe_text(fmt_utc(run['started_utc']))}<br>
 <b>Rule set:</b> {safe_text(run['rule_set_hash'])}<br>
-<b>Run:</b> {safe_text(run.get('run_id'))} &nbsp; <b>Finished:</b> {safe_text(fmt_utc(run.get('finished_utc')))}<br>
-<b>Benchmark:</b> {safe_text(run.get('benchmark_id'))} v{safe_text(run.get('benchmark_version'))}
- &nbsp; <b>Profile:</b> {safe_text(run.get('profile'))}<br>
-<b>Host:</b> {safe_text(run.get('host_fingerprint'))} &nbsp;
-<b>OS:</b> {safe_text(run.get('os_release'))} &nbsp; <b>Kernel:</b> {safe_text(run.get('kernel_release'))}<br>
-<b>Data origin:</b> {origin} &nbsp; <b>Collection mode:</b> {safe_text(run.get('collection_mode'))} &nbsp;
-<b>Ran as root:</b> {safe_text(bool(run.get('execution_euid_is_root')))}<br>
-<b>Selected checks:</b> {safe_text(s.get('total'))} &nbsp;
-<b>Pass rate (PASS/(PASS+FAIL)):</b> {safe_text(fmt_pct(s.get('pass_rate')))} &nbsp;
-<b>Binary coverage ((PASS+FAIL)/total):</b> {safe_text(fmt_pct(s.get('binary_coverage')))} &nbsp;
-<b>Applicable coverage ((PASS+FAIL)/(total-N/A)):</b> {safe_text(fmt_pct(s.get('applicable_coverage')))}
+<b>Run:</b> {safe_text(run['run_id'])} &nbsp; <b>Finished:</b> {safe_text(fmt_utc(run['finished_utc']))}<br>
+<b>Benchmark:</b> {safe_text(run['benchmark_id'])} v{safe_text(run['benchmark_version'])}
+ &nbsp; <b>Profile:</b> {safe_text(run['profile'])}<br>
+<b>Host:</b> {safe_text(run['host_fingerprint'])} &nbsp;
+<b>OS:</b> {safe_text(run['os_release'])} &nbsp; <b>Kernel:</b> {safe_text(run['kernel_release'])}<br>
+<b>Data origin:</b> {origin} &nbsp; <b>Collection mode:</b> {safe_text(run['collection_mode'])} &nbsp;
+<b>Ran as root:</b> {safe_text(run['execution_euid_is_root'])}<br>
+<b>Selected checks:</b> {safe_text(s['total'])} &nbsp;
+<b>Pass rate (PASS/(PASS+FAIL)):</b> {safe_text(fmt_pct(s['pass_rate']))} &nbsp;
+<b>Binary coverage ((PASS+FAIL)/total):</b> {safe_text(fmt_pct(s['binary_coverage']))} &nbsp;
+<b>Applicable coverage ((PASS+FAIL)/(total-N/A)):</b> {safe_text(fmt_pct(s['applicable_coverage']))}
 <br>Denominators · {binary} binary / {total} selected / {applicable} applicable<br>Status counts:
 <table style="width:auto;margin-top:6px"><tr>{count_cells}</tr></table>
 </div>
@@ -168,8 +149,8 @@ th{{background:#f2f2f2}} .na,.err,.supp{{font-size:0.8em;color:#555;margin-top:4
 <ul>{''.join(f'<li><b>{st}</b>: {safe_text(STATUS_EXPLANATIONS[st])}</li>' for st in STATUS_ORDER)}</ul>
 <h2>References</h2>
 <ul>
-<li>Official CIS benchmark (primary): <a href="{_CIS_OFFICIAL_URL}">{_CIS_OFFICIAL_URL}</a></li>
-<li>Tenable audit listing (secondary reference, not official): <a href="{_TENABLE_URL}">{_TENABLE_URL}</a></li>
+<li>Official CIS benchmark (primary): <a href="{CIS_URL}">{CIS_URL}</a></li>
+<li>Tenable audit listing (secondary reference, not official): <a href="{TENABLE_URL}">{TENABLE_URL}</a></li>
 </ul>
 {disclaimer}
 </body></html>"""
@@ -205,8 +186,3 @@ def comparison_to_csv(comparison, before, after):
     for transition in comparison["transitions"]:
         row(*(transition[key] for key in fields))
     return buf.getvalue()
-
-
-def json_bytes(data: Any) -> bytes:
-    """Export validated JSON content unchanged (pretty-printed UTF-8)."""
-    return json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")

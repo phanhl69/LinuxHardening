@@ -1,6 +1,6 @@
 import streamlit as st
 
-from formatting import STATUS_EXPLANATIONS, status_label, verification_note
+from formatting import CIS_URL, TENABLE_URL, STATUS_EXPLANATIONS, status_label, verification_note
 from report_export import comparison_to_csv, run_to_csv, run_to_html
 
 
@@ -53,6 +53,6 @@ Prevention constrains actions. Detection helps administrators see changes and in
 
 Installation alone does not establish protection. Auditd and additional Phase 1 topics are outside this subset. The team proposal uses secondary references pending official PDF review. Material ambiguity needs manual review.
 """)
-    st.markdown("""
-**References**  ·  [Official CIS benchmark](https://www.cisecurity.org/benchmark/ubuntu_linux)  ·  [Tenable secondary listing](https://www.tenable.com/audits/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server)  ·  Team Phase 2 proposal
+    st.markdown(f"""
+**References**  ·  [Official CIS benchmark]({CIS_URL})  ·  [Tenable secondary listing]({TENABLE_URL})  ·  Team Phase 2 proposal
 """)

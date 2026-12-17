@@ -1,19 +1,18 @@
 """Offline validation boundary for sanitized CLSA documents."""
-from __future__ import annotations
-
 import json
 import math
 import re
 from collections import Counter
-from hashlib import sha256
+from dataclasses import dataclass
 from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
 
 from jsonschema import validators
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
-from formatting import DOMAIN_ORDER, STATUS_ORDER, TRANSITION_CLASS_LABELS
+from formatting import DOMAIN_ORDER, STATUS_ORDER, TRANSITION_CLASS_LABELS, VERIFICATION_LABELS
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "frontend/demo"
@@ -24,9 +23,6 @@ BENCHMARK_ID = "CIS_Ubuntu_Linux_22.04_LTS"
 BENCHMARK_VERSION = "3.0.0"
 PROFILE = "L1_Server"
 EXPECTED_TOTAL = 20
-VALID_DOMAINS = set(DOMAIN_ORDER)
-VALID_STATUSES = set(STATUS_ORDER)
-VALID_VERIFICATION = {"tenable_v3.0.0_verified_pdf_pending", "official_pdf_verified"}
 UUID = r"[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}"
 SHA = r"[a-fA-F0-9]{64}"
 UNSAFE = re.compile(
@@ -46,9 +42,7 @@ UNSAFE = re.compile(
 
 
 class ValidationError(ValueError):
-    def __init__(self, problems):
-        self.problems = [problems] if isinstance(problems, str) else problems
-        super().__init__(" • ".join(self.problems))
+    """A diagnostic safe to display without echoing untrusted values."""
 
 
 def require(condition, message):
@@ -71,13 +65,14 @@ def _number(value):
 def _check_depth(value, level=0):
     require(level < 64, "JSON exceeds nesting limit.")
     if isinstance(value, (list, dict)):
-        for child in value if isinstance(value, list) else value.values():
+        children = value.values() if isinstance(value, dict) else value
+        for child in children:
             _check_depth(child, level + 1)
 
 
-def load_json_bytes(raw, *, max_bytes=MAX_UPLOAD_BYTES):
+def load_json_bytes(raw):
     require(isinstance(raw, bytes) and raw, "Missing or empty JSON file.")
-    require(len(raw) <= max_bytes, "JSON file too large (2 MiB limit).")
+    require(len(raw) <= MAX_UPLOAD_BYTES, "JSON file too large (2 MiB limit).")
     try:
         obj = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique,
                          parse_float=_number, parse_constant=_number)
@@ -110,7 +105,7 @@ def _schema(kind, data):
             registry = registry.with_resource(file.name, resource)
             if resource.id():
                 registry = registry.with_resource(resource.id(), resource)
-        schema = load_json_bytes(read_bytes(path))
+        schema = registry.contents(path.name)
         validator = validators.validator_for(schema)
         validator.check_schema(schema)
         ok = validator(schema, registry=registry).is_valid(data)
@@ -177,9 +172,9 @@ def validate_summary(s, rows, overall=True):
     p = counts["PASS"]
     d = p + counts["FAIL"]
     applicable = n - counts["N/A"]
-    metric(s["pass_rate"], 100*p/d if d else None, "pass_rate")
-    metric(s["binary_coverage"], 100*d/n if n else None, "binary_coverage")
-    metric(s["applicable_coverage"], 100*d/applicable if applicable else None, "applicable_coverage")
+    metric(s["pass_rate"], 100 * p / d if d else None, "pass_rate")
+    metric(s["binary_coverage"], 100 * d / n if n else None, "binary_coverage")
+    metric(s["applicable_coverage"], 100 * d / applicable if applicable else None, "applicable_coverage")
     if overall:
         _keys(s["domains"], " ".join(DOMAIN_ORDER), "domains")
         for domain in DOMAIN_ORDER:
@@ -194,7 +189,14 @@ def validate_summary(s, rows, overall=True):
                sum(len(r["supplemental_findings"]) for r in rows), "supplemental findings count")
 
 
-def catalog():
+@dataclass(frozen=True)
+class Catalog:
+    rules: dict
+    digest: str | None
+    published: bool
+
+
+def catalog() -> Catalog:
     published = CATALOG.exists()
     doc = load_json_bytes(read_bytes(CATALOG if published else DEMO / "catalog.json"))
     if published:
@@ -217,7 +219,7 @@ def catalog():
         unsigned = {k: v for k, v in doc.items() if k != "rule_set_hash"}
         canonical = json.dumps(unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         require(sha256(canonical.encode()).hexdigest() == digest, "Demo catalog digest mismatch.")
-    return rules, digest
+    return Catalog(rules, digest, published)
 
 
 RUN_FIELDS = ("schema_version run_id tool_version benchmark_id benchmark_version profile rule_set_hash "
@@ -243,9 +245,9 @@ def _result(row, rules, seen, start, end):
         if field in rule:
             require(row[field] == rule[field], f"{field} conflicts with pinned catalog.")
     require(row["profile"] == PROFILE, "Invalid result profile.")
-    _enum(row["domain"], VALID_DOMAINS, "domain")
-    _enum(row["status"], VALID_STATUSES, "status")
-    _enum(row["verification_status"], VALID_VERIFICATION, "verification_status")
+    _enum(row["domain"], DOMAIN_ORDER, "domain")
+    _enum(row["status"], STATUS_ORDER, "status")
+    _enum(row["verification_status"], VERIFICATION_LABELS, "verification_status")
     _enum(row["assessment_type"], {"Automated", "Manual", "TBD_PDF_Check"}, "assessment_type")
     require(row["evidence_redacted"] is True, "Only redacted evidence is accepted.")
     for name in ("partial_scan", "requires_root"):
@@ -274,7 +276,7 @@ def _result(row, rules, seen, start, end):
             require(start <= utc(item["collected_utc"]) <= end, "Evidence outside collection window.")
 
 
-def validate_snapshot(data):
+def validate_snapshot(data, *, pinned: Catalog | None = None):
     _keys(data, RUN_FIELDS, "run")
     for key, expected in (("schema_version", SCHEMA_VERSION), ("benchmark_id", BENCHMARK_ID),
                           ("benchmark_version", BENCHMARK_VERSION), ("profile", PROFILE),
@@ -296,15 +298,15 @@ def validate_snapshot(data):
     require(start <= end, "finished_utc precedes started_utc.")
     rows = data["results"]
     require(isinstance(rows, list) and len(rows) == EXPECTED_TOTAL, "Expected 20 results for this release.")
-    rules, digest = catalog()
-    if digest and (CATALOG.exists() or data["tool_version"] == "synthetic-fixture"):
-        require(digest == data["rule_set_hash"], "Wrong catalog rule_set_hash.")
+    pinned = pinned or catalog()
+    if pinned.digest and (pinned.published or data["tool_version"] == "synthetic-fixture"):
+        require(pinned.digest == data["rule_set_hash"], "Wrong catalog rule_set_hash.")
     if data["data_origin"] == "lab":
         require(data["tool_version"] != "synthetic-fixture" and
-                (CATALOG.exists() or data["rule_set_hash"] != digest), "Demo markers conflict with lab origin.")
+                (pinned.published or data["rule_set_hash"] != pinned.digest), "Demo markers conflict with lab origin.")
     seen = set()
     for row in rows:
-        _result(row, rules, seen, start, end)
+        _result(row, pinned.rules, seen, start, end)
     validate_summary(data["scoring_summary"], rows)
     _schema("run", data)
     return data
@@ -329,7 +331,3 @@ def validate_comparison(data):
             and all(type(v) is int and v >= 0 for v in counts.values()), "Invalid transition counts.")
     _schema("comparison", data)
     return data
-
-
-def load_run_file(path):
-    return validate_snapshot(load_json_bytes(read_bytes(path)))

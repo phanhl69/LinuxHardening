@@ -105,3 +105,19 @@ def test_selected_snapshot_survives_comparison():
     navigate(app, "Before/After")
     navigate(app, "Reports & Methodology")
     assert app.radio(key="active").value == "After"
+
+
+def test_original_json_download_keeps_input_bytes(monkeypatch):
+    import streamlit as st
+    downloads = {}
+
+    def capture(label, data, *args, **kwargs):
+        downloads[label] = data
+
+    monkeypatch.setattr(st, "download_button", capture)
+    app = start()
+    app.radio(key="mode").set_value("Import JSON").run()
+    original = b"  " + (DEMO / "demo_before.json").read_bytes() + b"\r\n"
+    upload(app, "Before", original)
+    navigate(app, "Reports & Methodology")
+    assert downloads["Original JSON"] == original

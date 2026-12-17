@@ -2,7 +2,7 @@
 import csv
 import io
 
-from report_export import comparison_to_csv, csv_safe, json_bytes, run_to_csv, run_to_html
+from report_export import comparison_to_csv, csv_safe, run_to_csv, run_to_html
 
 
 def test_csv_has_all_20_rows(demo_before):
@@ -12,15 +12,12 @@ def test_csv_has_all_20_rows(demo_before):
 
 
 def test_csv_formula_injection_neutralized(demo_before):
-    import copy
-    data = copy.deepcopy(demo_before)
-    data["results"][0]["cis_title"] = "=HYPERLINK(\"http://evil\")"
-    data["results"][1]["reason"] = "@SUM(A1:A2)"
-    text = run_to_csv(data)
-    for line in text.splitlines():
-        for cell in line.split(","):
-            assert not cell.startswith("=HYPERLINK")
-            assert not cell.startswith("@SUM")
+    title = '=HYPERLINK("https://example.invalid","sample")'
+    demo_before["results"][0]["cis_title"] = title
+    demo_before["results"][1]["reason"] = "@SUM(A1:A2)"
+    rows = list(csv.DictReader(io.StringIO(run_to_csv(demo_before))))
+    assert rows[0]["cis_title"] == "'" + title
+    assert rows[1]["reason"] == "'@SUM(A1:A2)"
 
 
 def test_csv_safe_prefixes():
@@ -40,17 +37,8 @@ def test_html_escapes_and_demo_label(demo_before):
 
 
 def test_html_lab_data_no_demo_label(demo_before):
-    import copy
-    data = copy.deepcopy(demo_before)
-    data["data_origin"] = "lab"
-    html = run_to_html(data)
-    assert "DEMO / SYNTHETIC DATA" not in html
-
-
-def test_json_export_roundtrip(demo_before):
-    import json
-    data = json.loads(json_bytes(demo_before))
-    assert data == demo_before  # unchanged content
+    demo_before["data_origin"] = "lab"
+    assert "DEMO / SYNTHETIC DATA" not in run_to_html(demo_before)
 
 
 def test_comparison_csv(demo_comparison, demo_before, demo_after):

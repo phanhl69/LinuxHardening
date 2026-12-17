@@ -1,10 +1,15 @@
 """Pure display-formatting helpers (no Streamlit imports, fully testable)."""
-from __future__ import annotations
-
 from html import escape
+from math import isfinite
 from typing import Any
 
-STATUS_ORDER = ["PASS", "FAIL", "ERROR", "MANUAL", "N/A"]
+CIS_URL = "https://www.cisecurity.org/benchmark/ubuntu_linux"
+TENABLE_URL = "https://www.tenable.com/audits/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server"
+
+VERIFICATION_LABELS = {
+    "tenable_v3.0.0_verified_pdf_pending": "PDF pending",
+    "official_pdf_verified": "PDF verified",
+}
 
 DOMAIN_LABELS = {
     "network": "Network",
@@ -13,7 +18,7 @@ DOMAIN_LABELS = {
     "logging_auditing": "Logging & Integrity",
 }
 
-DOMAIN_ORDER = ["network", "access_control", "filesystem_kernel", "logging_auditing"]
+DOMAIN_ORDER = list(DOMAIN_LABELS)
 
 STATUS_ICONS = {
     "PASS": "✓",
@@ -22,6 +27,8 @@ STATUS_ICONS = {
     "MANUAL": "?",
     "N/A": "–",
 }
+
+STATUS_ORDER = list(STATUS_ICONS)
 
 STATUS_COLORS = {
     "PASS": "#08786C",   # green
@@ -50,31 +57,25 @@ TRANSITION_CLASS_LABELS = {
 }
 
 
-def fmt_pct(value: Any, digits: int = 1) -> str:
-    """Format a 0-100 percentage; 'Not evaluated' for None/NaN."""
-    if value is None:
-        return "Not evaluated"
+def _finite(value):
     try:
-        v = float(value)
-    except (TypeError, ValueError):
-        return "Not evaluated"
-    if v != v or v in (float("inf"), float("-inf")):
-        return "Not evaluated"
-    return f"{v:.{digits}f}%"
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if isfinite(number) else None
 
 
-def fmt_pp(value: Any, digits: int = 1) -> str:
-    """Format a percentage-point delta with explicit sign and unit."""
-    if value is None:
+def fmt_pct(value: Any) -> str:
+    number = _finite(value)
+    return "Not evaluated" if number is None else f"{number:.1f}%"
+
+
+def fmt_pp(value: Any) -> str:
+    number = _finite(value)
+    if number is None:
         return "Not evaluated"
-    try:
-        v = float(value)
-    except (TypeError, ValueError):
-        return "Not evaluated"
-    if v != v or abs(v) == float("inf"):
-        return "Not evaluated"
-    sign = "+" if v > 0 else ""
-    return f"{sign}{v:.{digits}f} pp"
+    sign = "+" if number > 0 else ""
+    return f"{sign}{number:.1f} pp"
 
 
 def fmt_utc(ts: Any) -> str:
@@ -86,9 +87,7 @@ def fmt_utc(ts: Any) -> str:
 
 def safe_text(value: Any) -> str:
     """Escape untrusted text for HTML embedding (reports/exports)."""
-    if value is None:
-        return ""
-    return escape(str(value))
+    return "" if value is None else escape(str(value))
 
 
 def status_label(status: Any) -> str:

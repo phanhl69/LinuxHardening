@@ -1,61 +1,43 @@
 """Assessment Results page: filterable table + per-check detail."""
-from __future__ import annotations
-
 import streamlit as st
 
-from data_loader import catalog
 from formatting import (
     DOMAIN_LABELS,
     DOMAIN_ORDER,
     STATUS_ORDER,
+    VERIFICATION_LABELS,
     evidence_line,
     verification_note,
     status_label,
 )
 
 
-def _matches(r: dict, *, domain: str, status: str, query: str, verification: str,
-             partial_only: bool) -> bool:
-    if domain != "All" and r.get("domain") != domain:
-        return False
-    if status != "All" and r.get("status") != status:
-        return False
-    if verification != "All" and r.get("verification_status") != verification:
-        return False
-    if partial_only and not r.get("partial_scan"):
-        return False
-    if query:
-        q = query.lower()
-        hay = " ".join(str(r.get(f, "")) for f in ("check_id", "cis_id", "cis_title", "legacy_alias"))
-        if q not in hay.lower():
-            return False
-    return True
-
-
-def render_results(run: dict):
+def render_results(run: dict, rules: dict):
     st.caption("Select a row to inspect evidence, limitations and review notes.")
 
     c1, c2, c3, c4 = st.columns([2.1, 1.6, 1, 1.5])
     with c1:
-        query = st.text_input("Search", placeholder="ID, title or alias", key="res_search")
+        query = st.text_input("Search", placeholder="ID, title or alias", key="res_search").strip().casefold()
     with c2:
         domain = st.selectbox("Domain", ["All"] + DOMAIN_ORDER,
-                              format_func=lambda d: d if d == "All" else DOMAIN_LABELS[d],
+                              format_func=lambda d: DOMAIN_LABELS.get(d, d),
                               key="res_domain")
     with c3:
         status = st.selectbox("Status", ["All"] + STATUS_ORDER, key="res_status")
     with c4:
         verification = st.selectbox(
-            "Verification", ["All", "tenable_v3.0.0_verified_pdf_pending", "official_pdf_verified"],
-            format_func=lambda v: "PDF pending" if v.endswith("_pending") else
-            "PDF verified" if v == "official_pdf_verified" else v, key="res_verif")
+            "Verification", ["All", *VERIFICATION_LABELS],
+            format_func=lambda v: VERIFICATION_LABELS.get(v, v), key="res_verif")
     partial_only = st.checkbox("Only partial scans", key="res_partial")
 
-    results = run.get("results", [])
+    results = run["results"]
+    filters = {"domain": domain, "status": status, "verification_status": verification}
+    search_fields = ("check_id", "cis_id", "cis_title", "legacy_alias")
     filtered = [
         r for r in results
-        if _matches(r, domain=domain, status=status, query=query.strip(),
-                    verification=verification, partial_only=partial_only)
+        if all(value == "All" or r[key] == value for key, value in filters.items())
+        and (not partial_only or r["partial_scan"])
+        and (not query or query in " ".join(r[key] for key in search_fields).casefold())
     ]
 
     st.markdown(f"Showing **{len(filtered)}** of **{len(results)}** checks.")
@@ -78,7 +60,8 @@ def render_results(run: dict):
     index = selected[0] if selected and selected[0] < len(rows) else 0
     if not selected:
         st.caption("Previewing the first matching check.")
-    _render_detail(filtered[index])
+    result = filtered[index]
+    _render_detail(result, rules[result["check_id"]].get("rationale"))
 
 
 def _field(label, value):
@@ -86,7 +69,7 @@ def _field(label, value):
     st.text(value or "Unavailable in this snapshot.")
 
 
-def _render_detail(r):
+def _render_detail(r, rationale):
     st.divider()
     st.markdown(f"**{status_label(r['status'])}**   ·   {DOMAIN_LABELS[r['domain']]}")
     st.text(f"{r['check_id']}   /   CIS {r['cis_id']}   •   {r['cis_title']}")
@@ -94,12 +77,11 @@ def _render_detail(r):
             f"Root required: {r['requires_root']}   •   Redacted evidence")
     if r["partial_scan"]:
         st.error("Partial scan · Evidence is incomplete. Confirmed violations are retained below.")
-    rules, _ = catalog()
     with st.container(border=True):
         left, right = st.columns(2)
         with left:
             _field("Expected condition", r["expected_condition"])
-            _field("Rationale", rules[r["check_id"]].get("rationale"))
+            _field("Rationale", rationale)
             _field("Evaluation basis", r["evaluation_basis"])
         with right:
             _field("Reason", r["reason"])

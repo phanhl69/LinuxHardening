@@ -1,12 +1,5 @@
 """Start from the repository root with streamlit run frontend/app.py."""
-import sys
-from pathlib import Path
-
 import streamlit as st
-
-HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))
 
 from comparison import check_pair, verify_comparison
 from data_loader import (CATALOG, DEMO, MAX_UPLOAD_BYTES, ROOT, ValidationError, catalog,
@@ -16,8 +9,11 @@ from views import render_before_after, render_overview, render_reports, render_r
 
 st.set_page_config(page_title="CLSA · Linux Security Auditor", page_icon=":material/shield:", layout="wide")
 
-PAGES = ("Overview", "Assessment Results", "Before/After", "Reports & Methodology")
-SLOTS = ("Before", "After", "Comparison")
+OVERVIEW = "Overview"
+RESULTS = "Assessment Results"
+COMPARE = "Before/After"
+PAGES = (OVERVIEW, RESULTS, COMPARE, "Reports & Methodology")
+RUN_SLOTS = ("Before", "After")
 
 
 def demo_folder():
@@ -35,14 +31,11 @@ def sources():
     files = {}
     if demo:
         folder = demo_folder()
-        for name in SLOTS:
-            path = folder / f"demo_{name.lower()}.json"
-            if name != "Comparison" or path.exists():
-                files[name] = read_bytes(path)
+        files = {name: read_bytes(folder / f"demo_{name.lower()}.json") for name in RUN_SLOTS}
     else:
         st.sidebar.caption("Use sanitized exports only. Files stay in this local session.")
         epoch = st.session_state.get("epoch", 0)
-        for name in SLOTS:
+        for name in (*RUN_SLOTS, "Comparison"):
             upload = st.sidebar.file_uploader(
                 name + (" JSON" if name == "Comparison" else " snapshot"), type="json",
                 max_upload_size=MAX_UPLOAD_BYTES // 2**20, key=f"file_{epoch}_{name}")
@@ -59,16 +52,16 @@ def comparison_for_view(before, after, files, demo):
     if not before or not after:
         return None, False
     raw = files.get("Comparison")
-    fixture = demo
-    if raw is None and not demo and before["data_origin"] == after["data_origin"] == "synthetic":
-        folder = demo_folder()
-        pair = [folder / f"demo_{phase}.json" for phase in ("before", "after")]
-        path = folder / "demo_comparison.json"
-        if path.exists() and all(p.exists() and read_bytes(p) == files[slot]
-                                 for p, slot in zip(pair, SLOTS)):
-            raw = read_bytes(path)
-            fixture = True
+    fixture = False
     try:
+        if raw is None and before["data_origin"] == after["data_origin"] == "synthetic":
+            folder = demo_folder()
+            path = folder / "demo_comparison.json"
+            if path.exists() and (demo or all(
+                read_bytes(folder / f"demo_{slot.lower()}.json") == files[slot] for slot in RUN_SLOTS
+            )):
+                raw = read_bytes(path)
+                fixture = True
         if raw is None:
             comparison = None
             notices = check_pair(before, after)
@@ -88,12 +81,13 @@ def comparison_for_view(before, after, files, demo):
 
 def main():
     page, demo, files = sources()
+    pinned = catalog()
     runs = {}
-    for name in SLOTS[:2]:
+    for name in RUN_SLOTS:
         if name not in files:
             continue
         try:
-            run = validate_snapshot(load_json_bytes(files[name]))
+            run = validate_snapshot(load_json_bytes(files[name]), pinned=pinned)
             require(not demo or run["data_origin"] == "synthetic", "Expected synthetic demo data.")
             runs[name] = run
         except ValidationError as exc:
@@ -106,9 +100,9 @@ def main():
     active = next(iter(runs))
     if len(runs) == 2:
         active = st.sidebar.radio("View snapshot", list(runs), horizontal=True, key="active",
-                                  disabled=page == PAGES[2])
+                                  disabled=page == COMPARE)
     run = runs[active]
-    origins = {r["data_origin"] for r in runs.values()} if page == PAGES[2] else {run["data_origin"]}
+    origins = {r["data_origin"] for r in runs.values()} if page == COMPARE else {run["data_origin"]}
     if "synthetic" in origins:
         st.badge("DEMO / SYNTHETIC DATA", icon=":material/science:", color="orange")
         if not demo:
@@ -116,20 +110,20 @@ def main():
     else:
         st.badge("LAB / IMPORTED", icon=":material/description:", color="blue")
     st.subheader(page, anchor=False)
-    if page != PAGES[2]:
+    if page != COMPARE:
         st.text(f"{active}   /   {run['host_fingerprint']}   •   {fmt_utc(run['finished_utc'])}   •   {run['os_release']}")
-    if not CATALOG.exists() or not catalog()[1]:
+    if not pinned.published or not pinned.digest:
         st.sidebar.caption("Provisional catalog • Backend rule-set digest unavailable.")
         if "lab" in origins:
             st.warning("Lab origin is self-reported. The backend catalog digest is unavailable for verification.")
-    if page == PAGES[0]:
+    if page == OVERVIEW:
         render_overview(run)
-    elif page == PAGES[1]:
-        render_results(run)
+    elif page == RESULTS:
+        render_results(run, pinned.rules)
     else:
         before, after = runs.get("Before"), runs.get("After")
         comparison, fixture_source = comparison_for_view(before, after, files, demo)
-        if page == PAGES[2]:
+        if page == COMPARE:
             render_before_after(before, after, comparison, fixture_source)
         else:
             render_reports(run, files[active], before, after, comparison)
