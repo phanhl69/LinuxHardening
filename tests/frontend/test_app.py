@@ -1,0 +1,107 @@
+"""Exercise the Streamlit entry point and real file uploader widgets offline."""
+from streamlit.testing.v1 import AppTest
+
+from data_loader import DEMO
+
+
+def start():
+    app = AppTest.from_file(str(DEMO.parent / "app.py"), default_timeout=12).run()
+    assert not app.exception
+    return app
+
+
+def navigate(app, page):
+    app.radio(key="nav").set_value(page).run()
+    assert not app.exception
+
+
+def upload(app, name, data=None):
+    content = (DEMO / f"demo_{name.lower()}.json").read_bytes() if data is None else data
+    app.file_uploader(key="file_0_" + name).upload("test.json", content, "application/json").run()
+    assert not app.exception
+
+
+def test_overview_results_and_filter():
+    app = start()
+    assert len(app.metric) == 4
+    assert len(app.dataframe[0].value) == 4
+    navigate(app, "Assessment Results")
+    assert len(app.dataframe[0].value) == 20
+    app.text_input[0].set_value("NET-02").run()
+    assert len(app.dataframe[0].value) == 1
+    app.selectbox(key="res_status").set_value("FAIL").run()
+    assert not app.dataframe and app.info
+    app.text_input[0].set_value("").run()
+    app.selectbox(key="res_status").set_value("All").run()
+    app.radio(key="active").set_value("After").run()
+    app.checkbox[0].check().run()
+    assert len(app.dataframe[0].value) == 1
+    assert any("group permission" in t.value for t in app.text)
+    assert not app.exception
+
+
+def test_import_pair_and_clear():
+    app = start()
+    app.radio(key="mode").set_value("Import JSON").run()
+    assert not app.metric
+    upload(app, "Before")
+    assert len(app.metric) == 4
+    # A distinct serialization must not silently select the bundled comparison.
+    upload(app, "After", (DEMO / "demo_after.json").read_bytes() + b" ")
+    navigate(app, "Before/After")
+    assert not app.dataframe and app.info
+    upload(app, "Comparison")
+    assert len(app.dataframe[-1].value) == 20
+    navigate(app, "Reports & Methodology")
+    assert len(app.get("download_button")) == 4
+    app.button[0].click().run()
+    assert not app.get("download_button") and not app.exception
+    navigate(app, "Overview")
+    assert not app.metric
+
+
+def test_invalid_file_does_not_fall_back_to_demo():
+    app = start()
+    app.radio(key="mode").set_value("Import JSON").run()
+    upload(app, "Before", b"{")
+    assert app.error and not app.metric
+    app.radio(key="mode").set_value("Demo (synthetic)").run()
+    navigate(app, "Before/After")
+    assert len(app.dataframe) == 3
+    navigate(app, "Reports & Methodology")
+    assert len(app.get("download_button")) == 4
+
+
+def test_exact_demo_pair_and_rejected_override():
+    app = start()
+    app.radio(key="mode").set_value("Import JSON").run()
+    upload(app, "Before")
+    upload(app, "After")
+    navigate(app, "Before/After")
+    assert len(app.dataframe) == 3
+    upload(app, "Comparison", b"{}")
+    assert not app.dataframe and app.error
+    navigate(app, "Reports & Methodology")
+    assert len(app.get("download_button")) == 3
+
+
+def test_all_na_overview_and_reports(demo_before):
+    import json
+    from helpers import revalidate_summary
+    for row in demo_before["results"]:
+        row.update(status="N/A", na_reason="Outside test scope", error_detail=None,
+                   saved_evidence=[], runtime_evidence=[], confirmed_violations=[])
+    app = start()
+    app.radio(key="mode").set_value("Import JSON").run()
+    upload(app, "Before", json.dumps(revalidate_summary(demo_before)).encode())
+    assert [card.value for card in app.metric] == ["20", "Not evaluated", "0.0%", "Not evaluated"]
+    navigate(app, "Reports & Methodology")
+    assert len(app.get("download_button")) == 3
+
+
+def test_selected_snapshot_survives_comparison():
+    app = start()
+    app.radio(key="active").set_value("After").run()
+    navigate(app, "Before/After")
+    navigate(app, "Reports & Methodology")
+    assert app.radio(key="active").value == "After"
