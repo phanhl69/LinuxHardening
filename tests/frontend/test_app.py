@@ -55,7 +55,7 @@ def test_import_pair_and_clear():
     upload(app, "Comparison")
     assert len(app.dataframe[-1].value) == 20
     navigate(app, "Reports & Methodology")
-    assert len(app.get("download_button")) == 4
+    assert len(app.get("download_button")) == 6
     app.button[0].click().run()
     assert not app.get("download_button") and not app.exception
     navigate(app, "Overview")
@@ -71,7 +71,7 @@ def test_invalid_file_does_not_fall_back_to_demo():
     navigate(app, "Before/After")
     assert len(app.dataframe) == 3
     navigate(app, "Reports & Methodology")
-    assert len(app.get("download_button")) == 4
+    assert len(app.get("download_button")) == 6
 
 
 def test_exact_demo_pair_and_rejected_override():
@@ -84,7 +84,7 @@ def test_exact_demo_pair_and_rejected_override():
     upload(app, "Comparison", b"{}")
     assert not app.dataframe and app.error
     navigate(app, "Reports & Methodology")
-    assert len(app.get("download_button")) == 3
+    assert len(app.get("download_button")) == 4
 
 
 def test_all_na_overview_and_reports(demo_before):
@@ -98,7 +98,7 @@ def test_all_na_overview_and_reports(demo_before):
     upload(app, "Before", json.dumps(revalidate_summary(demo_before)).encode())
     assert [card.value for card in app.metric] == ["20", "Not evaluated", "0.0%", "Not evaluated"]
     navigate(app, "Reports & Methodology")
-    assert len(app.get("download_button")) == 3
+    assert len(app.get("download_button")) == 4
 
 
 def test_selected_snapshot_survives_comparison():
@@ -123,3 +123,20 @@ def test_original_json_download_keeps_input_bytes(monkeypatch):
     upload(app, "Before", original)
     navigate(app, "Reports & Methodology")
     assert downloads["Original JSON"] == original
+    assert downloads["Export PDF Report"].startswith(b"%PDF-1.")
+
+
+def test_comparison_pdf_download_registered(monkeypatch):
+    import streamlit as st
+    downloads = {}
+
+    def capture(label, data, file_name=None, *args, **kwargs):
+        downloads[label] = (file_name, data)
+
+    monkeypatch.setattr(st, "download_button", capture)
+    app = start()
+    navigate(app, "Reports & Methodology")
+    assert downloads["Export PDF Report"][0] == "CLSA_Assessment_Report.pdf"
+    assert downloads["Export PDF Report"][1].startswith(b"%PDF-1.")
+    assert downloads["Export Before/After PDF"][0] == "CLSA_Before_After_Report.pdf"
+    assert downloads["Export Before/After PDF"][1].startswith(b"%PDF-1.")

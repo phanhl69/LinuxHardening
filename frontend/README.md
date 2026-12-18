@@ -29,7 +29,7 @@ python -m pytest -q tests/frontend
 1. Start in **Demo**. Switch between Before and After in the sidebar. In Assessment Results, filter After to partial scans to inspect an ERROR with a preserved confirmed violation.
 2. In **Before/After**, inspect the coverage change and the matched set. The demo uses a frozen comparison. A visibility gain can reflect better evidence or a resolved policy question.
 3. In **Import JSON**, choose a sanitized UTF-8 snapshot for either slot. Use a pseudonymous filename. For paired review add the second snapshot; a backend comparison JSON is optional because the viewer runs the shared backend comparator when none is supplied. Each file is limited to 2 MiB. Replace a file to refresh it, or clear the imports.
-4. **Reports & Methodology** downloads the selected original bytes, an escaped HTML summary and a spreadsheet-safe CSV. Comparison CSV requires a verified comparison. Keep lab downloads out of Git.
+4. **Reports & Methodology** downloads the selected original bytes, an escaped HTML summary, a spreadsheet-safe CSV, a formatted A4 PDF (`CLSA_Assessment_Report.pdf`), and — when a verified comparison is available — Comparison CSV and a Before/After PDF (`CLSA_Before_After_Report.pdf`). Keep lab downloads out of Git.
 
 Run the viewer as an ordinary user. An authorized operator runs the separate read-only CLI on the local lab VM. The viewer has no collector or configuration controls. There is no persistent upload cache. Streamlit receives files in the local server session. These structural checks and text filters cannot establish authenticity or recognize every possible secret in free text. Only supply reviewed, pre-redacted exports.
 

@@ -131,7 +131,7 @@ def main():
         if page == COMPARE:
             render_before_after(before, after, comparison, source)
         else:
-            render_reports(run, files[active], before, after, comparison)
+            render_reports(run, files[active], before, after, comparison, pinned.rules)
 
 
 if __name__ == "__main__":
