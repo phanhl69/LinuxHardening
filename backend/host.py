@@ -80,8 +80,17 @@ class LocalHost:
         return os.geteuid()
 
     def read_text(self, path):
+        # Read in 64 KiB chunks so /proc/sys/* does not hit Linux 5.15's 4 MiB kmalloc ENOMEM.
+        limit = 4 * 1024 * 1024
+        chunks, total = [], 0
         with open(path, encoding="utf-8", errors="replace") as handle:
-            return handle.read(4 * 1024 * 1024)
+            while total < limit:
+                chunk = handle.read(min(65536, limit - total))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                total += len(chunk)
+        return "".join(chunks)
 
     def lstat(self, path):
         return _meta(os.lstat(path))

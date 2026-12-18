@@ -158,6 +158,16 @@ def test_allowlist_rejects(argv):
         host_module.LocalHost().run(argv)
 
 
+def test_read_text_uses_bounded_chunks_and_caps_at_4mib(tmp_path):
+    sample = tmp_path / "sample.txt"
+    sample.write_text("a" * (70 * 1024), encoding="utf-8")
+    assert len(host_module.LocalHost().read_text(str(sample))) == 70 * 1024
+
+    large = tmp_path / "large.txt"
+    large.write_text("x" * (4 * 1024 * 1024 + 500), encoding="utf-8")
+    assert len(host_module.LocalHost().read_text(str(large))) == 4 * 1024 * 1024
+
+
 def test_timeout_becomes_unavailable(monkeypatch):
     def slow(*args, **kwargs):
         raise subprocess.TimeoutExpired(args[0], 1)
