@@ -1,9 +1,14 @@
 """Start from the repository root with streamlit run frontend/app.py."""
+import sys
+
 import streamlit as st
 
-from comparison import check_pair, verify_comparison
+from comparison import verify_comparison
 from data_loader import (CATALOG, DEMO, MAX_UPLOAD_BYTES, ROOT, ValidationError, catalog,
                          load_json_bytes, read_bytes, require, validate_snapshot)
+
+sys.path.append(str(ROOT))
+from backend.compare import compare_runs  # noqa: E402  shared pure comparator
 from formatting import fmt_utc
 from views import render_before_after, render_overview, render_reports, render_results
 
@@ -50,9 +55,9 @@ def sources():
 def comparison_for_view(before, after, files, demo):
     """Resolve a comparison for both the report and comparison screens."""
     if not before or not after:
-        return None, False
+        return None, None
     raw = files.get("Comparison")
-    fixture = False
+    source = "Imported comparison JSON"
     try:
         if raw is None and before["data_origin"] == after["data_origin"] == "synthetic":
             folder = demo_folder()
@@ -61,22 +66,22 @@ def comparison_for_view(before, after, files, demo):
                 read_bytes(folder / f"demo_{slot.lower()}.json") == files[slot] for slot in RUN_SLOTS
             )):
                 raw = read_bytes(path)
-                fixture = True
+                source = "Synthetic comparison fixture"
         if raw is None:
-            comparison = None
-            notices = check_pair(before, after)
+            comparison = compare_runs(before, after)
+            source = "Computed by the backend comparator"
         else:
             comparison = load_json_bytes(raw)
-            notices = verify_comparison(before, after, comparison)
+        notices = verify_comparison(before, after, comparison)
     except ValidationError as exc:
         st.error("Comparison blocked")
         st.text(str(exc))
-        return None, False
+        return None, None
     if notices:
         with st.container(border=True):
             st.badge("Review before interpreting changes", icon=":material/info:", color="orange")
             st.text("\n".join(dict.fromkeys(notices)))
-    return comparison, fixture
+    return comparison, source
 
 
 def main():
@@ -122,9 +127,9 @@ def main():
         render_results(run, pinned.rules)
     else:
         before, after = runs.get("Before"), runs.get("After")
-        comparison, fixture_source = comparison_for_view(before, after, files, demo)
+        comparison, source = comparison_for_view(before, after, files, demo)
         if page == COMPARE:
-            render_before_after(before, after, comparison, fixture_source)
+            render_before_after(before, after, comparison, source)
         else:
             render_reports(run, files[active], before, after, comparison)
 

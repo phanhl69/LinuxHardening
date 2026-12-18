@@ -5,14 +5,13 @@ from formatting import (DOMAIN_LABELS, TRANSITION_CLASS_LABELS, fmt_pct, fmt_pp,
                         fmt_utc, status_label, verification_note)
 
 
-def render_before_after(before, after, comparison, demo):
+def render_before_after(before, after, comparison, source):
     if not comparison:
         if not before or not after:
             st.info("Select Before and After snapshots in the sidebar.")
         else:
-            st.info("Comparison unavailable. Supply a matching backend comparison JSON. This viewer does not compute results.")
+            st.info("Comparison unavailable. The pair or the supplied comparison was blocked; see the message above.")
         return
-    source = "Synthetic comparison fixture" if demo else "Imported comparison JSON"
     st.caption(f"{source}  •  {fmt_utc(before['finished_utc'])} → {fmt_utc(after['finished_utc'])}")
     if comparison["comparable"] == "partial_with_warning":
         st.warning("Backend reports partial comparability.")

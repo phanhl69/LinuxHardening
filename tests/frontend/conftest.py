@@ -8,11 +8,12 @@ FRONTEND = str(Path(__file__).resolve().parents[2] / "frontend")
 if FRONTEND not in sys.path:
     sys.path.insert(0, FRONTEND)
 
-from data_loader import DEMO, load_json_bytes, read_bytes
+from data_loader import load_json_bytes, read_bytes
+from helpers import FIXTURES
 
 
 def fixture(name):
-    return load_json_bytes(read_bytes(DEMO / f"demo_{name}.json"))
+    return load_json_bytes(read_bytes(FIXTURES / f"demo_{name}.json"))
 
 
 @pytest.fixture

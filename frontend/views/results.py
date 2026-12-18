@@ -61,7 +61,8 @@ def render_results(run: dict, rules: dict):
     if not selected:
         st.caption("Previewing the first matching check.")
     result = filtered[index]
-    _render_detail(result, rules[result["check_id"]].get("rationale"))
+    rule = rules[result["check_id"]]
+    _render_detail(result, rule.get("security_rationale") or rule.get("rationale"))
 
 
 def _field(label, value):

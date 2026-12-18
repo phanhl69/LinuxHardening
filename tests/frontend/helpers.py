@@ -1,7 +1,11 @@
 """Independent expected summaries for test-only scenarios."""
 from collections import Counter
 
+from data_loader import CATALOG, DEMO, ROOT
 from formatting import DOMAIN_ORDER, STATUS_ORDER
+
+FIXTURES = ROOT / "fixtures" if CATALOG.exists() else DEMO
+APP = ROOT / "frontend" / "app.py"
 
 
 def _summary(rows):

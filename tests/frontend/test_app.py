@@ -1,11 +1,11 @@
 """Exercise the Streamlit entry point and real file uploader widgets offline."""
 from streamlit.testing.v1 import AppTest
 
-from data_loader import DEMO
+from helpers import APP, FIXTURES
 
 
 def start():
-    app = AppTest.from_file(str(DEMO.parent / "app.py"), default_timeout=12).run()
+    app = AppTest.from_file(str(APP), default_timeout=12).run()
     assert not app.exception
     return app
 
@@ -16,7 +16,7 @@ def navigate(app, page):
 
 
 def upload(app, name, data=None):
-    content = (DEMO / f"demo_{name.lower()}.json").read_bytes() if data is None else data
+    content = (FIXTURES / f"demo_{name.lower()}.json").read_bytes() if data is None else data
     app.file_uploader(key="file_0_" + name).upload("test.json", content, "application/json").run()
     assert not app.exception
 
@@ -46,10 +46,12 @@ def test_import_pair_and_clear():
     assert not app.metric
     upload(app, "Before")
     assert len(app.metric) == 4
-    # A distinct serialization must not silently select the bundled comparison.
-    upload(app, "After", (DEMO / "demo_after.json").read_bytes() + b" ")
+    # A distinct serialization must not silently select the bundled comparison;
+    # the shared backend comparator computes it instead.
+    upload(app, "After", (FIXTURES / "demo_after.json").read_bytes() + b" ")
     navigate(app, "Before/After")
-    assert not app.dataframe and app.info
+    assert len(app.dataframe) == 3
+    assert any("Computed by the backend comparator" in c.value for c in app.caption)
     upload(app, "Comparison")
     assert len(app.dataframe[-1].value) == 20
     navigate(app, "Reports & Methodology")
@@ -117,7 +119,7 @@ def test_original_json_download_keeps_input_bytes(monkeypatch):
     monkeypatch.setattr(st, "download_button", capture)
     app = start()
     app.radio(key="mode").set_value("Import JSON").run()
-    original = b"  " + (DEMO / "demo_before.json").read_bytes() + b"\r\n"
+    original = b"  " + (FIXTURES / "demo_before.json").read_bytes() + b"\r\n"
     upload(app, "Before", original)
     navigate(app, "Reports & Methodology")
     assert downloads["Original JSON"] == original

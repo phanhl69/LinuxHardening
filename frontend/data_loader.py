@@ -16,7 +16,7 @@ from formatting import DOMAIN_ORDER, STATUS_ORDER, TRANSITION_CLASS_LABELS, VERI
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "frontend/demo"
-CATALOG = ROOT / "rules/catalog.json"
+CATALOG = ROOT / "rules/cis_ubuntu_22_04_v3_l1_server.json"
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 SCHEMA_VERSION = "1.0"
 BENCHMARK_ID = "CIS_Ubuntu_Linux_22.04_LTS"
@@ -208,8 +208,9 @@ def catalog() -> Catalog:
         require(isinstance(rule, dict), "Invalid catalog rule.")
         for key in ("check_id", "domain", "cis_id", "cis_title"):
             _text(rule.get(key))
-        if rule.get("rationale") is not None:
-            _text(rule["rationale"])
+        for key in ("rationale", "security_rationale"):
+            if rule.get(key) is not None:
+                _text(rule[key])
         rules[rule["check_id"]] = rule
     require(len(rules) == EXPECTED_TOTAL, "Duplicate catalog IDs.")
     digest = doc.get("rule_set_hash")
