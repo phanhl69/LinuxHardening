@@ -1,0 +1,967 @@
+{
+  "schema_version": "1.0",
+  "run_id": "e6e58161-bd71-513b-911c-48b3ed84772b",
+  "tool_version": "synthetic-fixture",
+  "benchmark_id": "CIS_Ubuntu_Linux_22.04_LTS",
+  "benchmark_version": "3.0.0",
+  "profile": "L1_Server",
+  "rule_set_hash": "ef49fa1363d6cd16e036b296396beec87ee64b7776a5b6bf85e650a262ccfafb",
+  "host_fingerprint": "demo-vm-01",
+  "os_release": "Ubuntu 22.04.5 LTS",
+  "kernel_release": "5.15.0-126-generic",
+  "environment_type": "vm",
+  "init_system": "systemd",
+  "execution_euid_is_root": true,
+  "collection_mode": "read_only",
+  "data_origin": "synthetic",
+  "started_utc": "2026-12-17T09:00:00Z",
+  "finished_utc": "2026-12-17T09:00:00Z",
+  "scoring_summary": {
+    "total": 20,
+    "counts": {
+      "PASS": 6,
+      "FAIL": 7,
+      "ERROR": 1,
+      "MANUAL": 5,
+      "N/A": 1
+    },
+    "pass_rate": 46.15384615384615,
+    "binary_coverage": 65.0,
+    "applicable_coverage": 68.42105263157895,
+    "domains": {
+      "network": {
+        "total": 5,
+        "counts": {
+          "PASS": 2,
+          "FAIL": 3,
+          "ERROR": 0,
+          "MANUAL": 0,
+          "N/A": 0
+        },
+        "pass_rate": 40.0,
+        "binary_coverage": 100.0,
+        "applicable_coverage": 100.0
+      },
+      "access_control": {
+        "total": 5,
+        "counts": {
+          "PASS": 3,
+          "FAIL": 0,
+          "ERROR": 0,
+          "MANUAL": 1,
+          "N/A": 1
+        },
+        "pass_rate": 100.0,
+        "binary_coverage": 60.0,
+        "applicable_coverage": 75.0
+      },
+      "filesystem_kernel": {
+        "total": 5,
+        "counts": {
+          "PASS": 0,
+          "FAIL": 1,
+          "ERROR": 0,
+          "MANUAL": 4,
+          "N/A": 0
+        },
+        "pass_rate": 0.0,
+        "binary_coverage": 20.0,
+        "applicable_coverage": 20.0
+      },
+      "logging_auditing": {
+        "total": 5,
+        "counts": {
+          "PASS": 1,
+          "FAIL": 3,
+          "ERROR": 1,
+          "MANUAL": 0,
+          "N/A": 0
+        },
+        "pass_rate": 25.0,
+        "binary_coverage": 80.0,
+        "applicable_coverage": 80.0
+      }
+    },
+    "partial_scan_error_count": 0,
+    "confirmed_violations_on_error_count": 0,
+    "supplemental_findings_count": 2
+  },
+  "results": [
+    {
+      "check_id": "NET-01-SSH-ROOT",
+      "legacy_alias": "N1_SSH_ROOT_LOGIN",
+      "domain": "network",
+      "cis_id": "5.1.20",
+      "cis_title": "Ensure sshd PermitRootLogin is disabled",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "effective_only",
+      "status": "FAIL",
+      "na_reason": null,
+      "saved_evidence": [],
+      "runtime_evidence": [
+        {
+          "source": "sshd -T effective permitrootlogin",
+          "value": "yes",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "Effective sshd setting permitrootlogin is no.",
+      "reason": "Effective PermitRootLogin is yes; required no.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": true,
+      "limitation": "sshd -T evaluates the configuration on disk; a running daemon that was not reloaded may still apply an older value. Match blocks are detected, not evaluated for every possible connection context.",
+      "remediation_concept": "Set PermitRootLogin no, review included files and Match blocks, validate with sshd -t and reload sshd.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 5.1.20 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 5.1.20: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:03afc5cd4d37db3abd317f3059167622",
+        "Team Phase 2 Part 1 (N1)"
+      ]
+    },
+    {
+      "check_id": "NET-02-SSH-PAM",
+      "legacy_alias": "N2_SSH_PAM",
+      "domain": "network",
+      "cis_id": "5.1.22",
+      "cis_title": "Ensure sshd UsePAM is enabled",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "effective_only",
+      "status": "PASS",
+      "na_reason": null,
+      "saved_evidence": [
+        {
+          "source": "sshd_config Match blocks setting UsePAM",
+          "value": false,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "runtime_evidence": [
+        {
+          "source": "sshd -T effective usepam",
+          "value": "yes",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "Effective sshd setting usepam is yes.",
+      "reason": "Effective UsePAM is yes.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": true,
+      "limitation": "UsePAM does not imply or require key-only authentication; PasswordAuthentication is out of scope for this check. sshd -T evaluates the configuration on disk, not the running daemon.",
+      "remediation_concept": "Set UsePAM yes, validate with sshd -t and reload sshd.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 5.1.22 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 5.1.22: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:9ea3031953e283ffc9279b0eff68ba69",
+        "Team Phase 2 Part 1 (N2)"
+      ]
+    },
+    {
+      "check_id": "NET-03-UFW-SVC",
+      "legacy_alias": "N3_UFW_SERVICE",
+      "domain": "network",
+      "cis_id": "4.1.2",
+      "cis_title": "Ensure ufw service is configured",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "dual_persistent_effective",
+      "status": "FAIL",
+      "na_reason": null,
+      "saved_evidence": [
+        {
+          "source": "dpkg-query ufw installed",
+          "value": true,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "ufw.service unit file state",
+          "value": "disabled",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "runtime_evidence": [
+        {
+          "source": "ufw.service active state",
+          "value": "inactive",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "ufw status",
+          "value": "inactive",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "ufw is installed, ufw.service is enabled and active, and ufw reports Status: active.",
+      "reason": "ufw.service unit file state is disabled; ufw.service active state is inactive; ufw reports Status inactive.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [
+        "ufw.service unit file state is disabled",
+        "ufw.service active state is inactive",
+        "ufw reports Status inactive"
+      ],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": true,
+      "limitation": "Package presence alone is never accepted as protection. nftables or iptables-only configurations are outside this UFW branch.",
+      "remediation_concept": "Allow the administration path first, then enable the ufw service and ufw itself.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 4.1.2 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 4.1.2: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:6eebd5b5c23d3e2d8011f68de35676f3",
+        "Team Phase 2 Part 1 (N3)"
+      ]
+    },
+    {
+      "check_id": "NET-04-UFW-IN",
+      "legacy_alias": "N4_UFW_DEFAULT_INCOMING",
+      "domain": "network",
+      "cis_id": "4.1.3",
+      "cis_title": "Ensure ufw incoming default is configured",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "effective_only",
+      "status": "FAIL",
+      "na_reason": null,
+      "saved_evidence": [],
+      "runtime_evidence": [
+        {
+          "source": "ufw status",
+          "value": "inactive",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "ufw is active and its default incoming policy is deny.",
+      "reason": "ufw is inactive, so no default incoming policy is enforced. NET-03 is evaluated separately; this check does not become N/A when it fails.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": true,
+      "limitation": "Explicit allow rules are reported as non-scored supplemental context. Accepted default values other than deny are pending PDF verification. IPv4 and IPv6 rules are not compared separately.",
+      "remediation_concept": "Set the ufw default incoming policy to deny and keep explicit allow rules only for approved services.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 4.1.3 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 4.1.3: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:3ec6c5acf236b1653f53b77ff2b074c9",
+        "Team Phase 2 Part 1 (N4)"
+      ]
+    },
+    {
+      "check_id": "NET-05-SYNCOOK",
+      "legacy_alias": "N5_TCP_SYN_COOKIES",
+      "domain": "network",
+      "cis_id": "3.3.1.18",
+      "cis_title": "Ensure net.ipv4.tcp_syncookies is configured",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "dual_persistent_effective",
+      "status": "PASS",
+      "na_reason": null,
+      "saved_evidence": [
+        {
+          "source": "sysctl.d resolution net.ipv4.tcp_syncookies",
+          "value": 1,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "sysctl.d winning file",
+          "value": "10-network-security.conf",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "runtime_evidence": [
+        {
+          "source": "procfs net.ipv4.tcp_syncookies",
+          "value": 1,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "Runtime value is 1 and the effective persistent value is 1.",
+      "reason": "Runtime and persistent net.ipv4.tcp_syncookies are both 1.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": false,
+      "limitation": "A runtime value set with sysctl -w is lost on reboot unless persisted. IP forwarding (Level 2) is out of scope.",
+      "remediation_concept": "Set net.ipv4.tcp_syncookies = 1 in a sysctl.d file, remove conflicting lines and reload sysctl settings.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 3.3.1.18 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server listing: https://www.tenable.com/audits/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server",
+        "Team Phase 2 Part 1 (N5)"
+      ]
+    },
+    {
+      "check_id": "ACC-01-PASSWD",
+      "legacy_alias": "A1",
+      "domain": "access_control",
+      "cis_id": "7.1.1",
+      "cis_title": "Ensure access to /etc/passwd is configured",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "metadata_only",
+      "status": "PASS",
+      "na_reason": null,
+      "saved_evidence": [
+        {
+          "source": "lstat /etc/passwd type",
+          "value": "file",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "stat /etc/passwd mode",
+          "value": "0644",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "stat /etc/passwd owner uid",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "stat /etc/passwd group gid",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "runtime_evidence": [],
+      "expected_condition": "Regular file, owner uid 0, group gid 0, permission bits 0644 or more restrictive.",
+      "reason": "/etc/passwd is a regular file owned by root with mode 0644.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": false,
+      "limitation": "Special bits outside the CIS 3-digit mask are reported as non-scored supplemental findings. POSIX ACLs are not inspected.",
+      "remediation_concept": "Set owner and group to root and remove permission bits above 0644.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 7.1.1 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server listing: https://www.tenable.com/audits/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server",
+        "Team Phase 2 Part 2 (A1)"
+      ]
+    },
+    {
+      "check_id": "ACC-02-SHADOW",
+      "legacy_alias": "A2",
+      "domain": "access_control",
+      "cis_id": "7.1.5",
+      "cis_title": "Ensure access to /etc/shadow is configured",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "metadata_only",
+      "status": "PASS",
+      "na_reason": null,
+      "saved_evidence": [
+        {
+          "source": "lstat /etc/shadow type",
+          "value": "file",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "stat /etc/shadow mode",
+          "value": "0640",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "stat /etc/shadow owner uid",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "stat /etc/shadow group gid",
+          "value": 42,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "runtime_evidence": [],
+      "expected_condition": "Regular file, owner uid 0, group root or shadow, permission bits 0640 or more restrictive.",
+      "reason": "/etc/shadow is a regular file owned by root with mode 0640.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": false,
+      "limitation": "Membership of the shadow group (CIS 7.2.4) is out of scope. Special bits are reported as non-scored supplemental findings.",
+      "remediation_concept": "Set owner root, group root or shadow, and remove permission bits above 0640.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 7.1.5 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server listing: https://www.tenable.com/audits/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server",
+        "Team Phase 2 Part 2 (A2)"
+      ]
+    },
+    {
+      "check_id": "ACC-03-GROUP",
+      "legacy_alias": "A3",
+      "domain": "access_control",
+      "cis_id": "7.1.3",
+      "cis_title": "Ensure access to /etc/group is configured",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "metadata_only",
+      "status": "PASS",
+      "na_reason": null,
+      "saved_evidence": [
+        {
+          "source": "lstat /etc/group type",
+          "value": "file",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "stat /etc/group mode",
+          "value": "0644",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "stat /etc/group owner uid",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "stat /etc/group group gid",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "runtime_evidence": [],
+      "expected_condition": "Regular file, owner uid 0, group gid 0, permission bits 0644 or more restrictive.",
+      "reason": "/etc/group is a regular file owned by root with mode 0644.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": false,
+      "limitation": "Special bits are reported as non-scored supplemental findings. POSIX ACLs are not inspected.",
+      "remediation_concept": "Set owner and group to root and remove permission bits above 0644.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 7.1.3 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server listing: https://www.tenable.com/audits/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server",
+        "Team Phase 2 Part 2 (A3)"
+      ]
+    },
+    {
+      "check_id": "ACC-04-PW-EXP",
+      "legacy_alias": "A4",
+      "domain": "access_control",
+      "cis_id": "5.4.1.1",
+      "cis_title": "Ensure password expiration is configured",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "dual_persistent_effective",
+      "status": "MANUAL",
+      "na_reason": null,
+      "saved_evidence": [
+        {
+          "source": "login.defs PASS_MAX_DAYS",
+          "value": "365",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "nsswitch external identity sources",
+          "value": "sss",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "runtime_evidence": [
+        {
+          "source": "passwd -S accounts with a usable password",
+          "value": 1,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "accounts with maximum age outside 1 to 365",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "login.defs PASS_MAX_DAYS is a single value in 1 to 365 and every local account with a usable password has a maximum age in 1 to 365.",
+      "reason": "Local policy passes (every local account with a usable password is within 1 to 365 days), but nsswitch uses sss; password expiry must be verified at the identity provider.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": true,
+      "limitation": "login.defs affects only accounts created later. Account names are summarised by category to avoid personal identifiers. Locked accounts are excluded from the per-account loop.",
+      "remediation_concept": "Set PASS_MAX_DAYS to 365 or less and apply chage --maxdays to existing accounts with a usable password.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 5.4.1.1 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server listing: https://www.tenable.com/audits/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server",
+        "Team Phase 2 Part 2 (A4)"
+      ]
+    },
+    {
+      "check_id": "ACC-05-SUDO-LOG",
+      "legacy_alias": "A5",
+      "domain": "access_control",
+      "cis_id": "5.2.3",
+      "cis_title": "Ensure sudo log file exists",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "package_syntax_policy",
+      "status": "N/A",
+      "na_reason": "sudo and sudo-ldap are not installed.",
+      "saved_evidence": [],
+      "runtime_evidence": [],
+      "expected_condition": "An effective global Defaults logfile directive with a non-empty path, not negated later.",
+      "reason": "sudo and sudo-ldap are not installed.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": true,
+      "limitation": "Syntax validity alone is never accepted as compliance. The log file itself is not opened and log delivery is not tested.",
+      "remediation_concept": "Add a global Defaults logfile directive with visudo in sudoers or a drop-in without a dot in its name.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 5.2.3 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server listing: https://www.tenable.com/audits/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server",
+        "Team Phase 2 Part 2 (A5)"
+      ]
+    },
+    {
+      "check_id": "FSK-01-TMP-SEP",
+      "legacy_alias": "FS-TMP-SEPARATE (F1)",
+      "domain": "filesystem_kernel",
+      "cis_id": "1.1.2.1.1",
+      "cis_title": "Ensure /tmp is tmpfs or a separate partition",
+      "profile": "L1_Server",
+      "assessment_type": "TBD_PDF_Check",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "dual_persistent_effective",
+      "status": "FAIL",
+      "na_reason": null,
+      "saved_evidence": [
+        {
+          "source": "fstab entries for /tmp",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "tmp.mount unit file state",
+          "value": "not-found",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "runtime_evidence": [
+        {
+          "source": "kernel mount table entries for /tmp",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "/tmp is a separate mount and the mount is configured to be applied at boot.",
+      "reason": "/tmp is not a separate mount; it shares the parent filesystem.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": false,
+      "limitation": "Mount options are evaluated by FSK-02 to FSK-04. fstab takes precedence over tmp.mount as noted by CIS.",
+      "remediation_concept": "Mount /tmp as tmpfs or a separate partition through fstab or an enabled tmp.mount unit.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 1.1.2.1.1 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 1.1.2.1.1: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:3f95cca736ef79b1dcc5c180f7663181",
+        "Team Phase 2 Part 3 (F1)"
+      ]
+    },
+    {
+      "check_id": "FSK-02-TMP-NDEV",
+      "legacy_alias": "FS-TMP-NODEV (F2)",
+      "domain": "filesystem_kernel",
+      "cis_id": "1.1.2.1.2",
+      "cis_title": "Ensure nodev option set on /tmp partition",
+      "profile": "L1_Server",
+      "assessment_type": "TBD_PDF_Check",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "dual_persistent_effective",
+      "status": "MANUAL",
+      "na_reason": null,
+      "saved_evidence": [],
+      "runtime_evidence": [
+        {
+          "source": "kernel mount table entries for /tmp",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "nodev is present in the live and the persistent /tmp mount options.",
+      "reason": "No separate /tmp mount exists (see FSK-01). Whether the nodev check is not applicable or failed without a separate partition is pending PDF verification.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": false,
+      "limitation": "Without a separate /tmp mount the applicability of this check is pending PDF verification. defaults does not include nodev.",
+      "remediation_concept": "Add nodev to the persistent /tmp options and remount /tmp.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 1.1.2.1.2 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 1.1.2.1.2: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:1aedf3ac75c6bdf1647c699c7107d44c",
+        "Team Phase 2 Part 3 (F2)"
+      ]
+    },
+    {
+      "check_id": "FSK-03-TMP-NSUID",
+      "legacy_alias": "FS-TMP-NOSUID (F3)",
+      "domain": "filesystem_kernel",
+      "cis_id": "1.1.2.1.3",
+      "cis_title": "Ensure nosuid option set on /tmp partition",
+      "profile": "L1_Server",
+      "assessment_type": "TBD_PDF_Check",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "dual_persistent_effective",
+      "status": "MANUAL",
+      "na_reason": null,
+      "saved_evidence": [],
+      "runtime_evidence": [
+        {
+          "source": "kernel mount table entries for /tmp",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "nosuid is present in the live and the persistent /tmp mount options.",
+      "reason": "No separate /tmp mount exists (see FSK-01). Whether the nosuid check is not applicable or failed without a separate partition is pending PDF verification.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": false,
+      "limitation": "Without a separate /tmp mount the applicability of this check is pending PDF verification. Existing setuid files are not scanned.",
+      "remediation_concept": "Add nosuid to the persistent /tmp options and remount /tmp.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 1.1.2.1.3 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 1.1.2.1.3: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:82a2fb1bc169067c10fa7b0fe5f52eff",
+        "Team Phase 2 Part 3 (F3)"
+      ]
+    },
+    {
+      "check_id": "FSK-04-TMP-NEXEC",
+      "legacy_alias": "FS-TMP-NOEXEC (F4)",
+      "domain": "filesystem_kernel",
+      "cis_id": "1.1.2.1.4",
+      "cis_title": "Ensure noexec option set on /tmp partition",
+      "profile": "L1_Server",
+      "assessment_type": "TBD_PDF_Check",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "dual_persistent_effective",
+      "status": "MANUAL",
+      "na_reason": null,
+      "saved_evidence": [],
+      "runtime_evidence": [
+        {
+          "source": "kernel mount table entries for /tmp",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "noexec is present in the live and the persistent /tmp mount options.",
+      "reason": "No separate /tmp mount exists (see FSK-01). Whether the noexec check is not applicable or failed without a separate partition is pending PDF verification.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": false,
+      "limitation": "noexec limits direct execution only; it does not prevent every form of code execution. Without a separate /tmp mount the applicability of this check is pending PDF verification.",
+      "remediation_concept": "Add noexec to the persistent /tmp options after checking package installation workflows, then remount /tmp.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 1.1.2.1.4 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 1.1.2.1.4: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:53baeefadfd00ca5f9e3ce15c776988e",
+        "Team Phase 2 Part 3 (F4)"
+      ]
+    },
+    {
+      "check_id": "FSK-05-ASLR",
+      "legacy_alias": "KERNEL-ASLR (F5)",
+      "domain": "filesystem_kernel",
+      "cis_id": "1.5.1",
+      "cis_title": "Ensure randomize_va_space is configured",
+      "profile": "L1_Server",
+      "assessment_type": "TBD_PDF_Check",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "dual_persistent_effective",
+      "status": "MANUAL",
+      "na_reason": null,
+      "saved_evidence": [
+        {
+          "source": "sysctl.d resolution kernel.randomize_va_space",
+          "value": "not set",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "runtime_evidence": [
+        {
+          "source": "procfs kernel.randomize_va_space",
+          "value": 2,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "Runtime value is 2 and the effective persistent value is 2.",
+      "reason": "Runtime kernel.randomize_va_space is 2 but no persistent setting exists; whether CIS accepts the kernel default is pending PDF verification.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": false,
+      "limitation": "Only kernel.randomize_va_space is evaluated; the Tenable sample script for this item edits a different parameter and is not used.",
+      "remediation_concept": "Set kernel.randomize_va_space = 2 in a sysctl.d file, remove conflicting lines and reload sysctl settings.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 1.5.1 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 1.5.1: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:d3559b87e6cddbd5b72215efbb2c41fb",
+        "Team Phase 2 Part 3 (F5)"
+      ]
+    },
+    {
+      "check_id": "LOG-01-JRN-FWD",
+      "legacy_alias": "PART4-LOG-L1",
+      "domain": "logging_auditing",
+      "cis_id": "6.1.1.1.4",
+      "cis_title": "Ensure journald ForwardToSyslog is disabled",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "disk_resolved_plus_runtime_supp",
+      "status": "FAIL",
+      "na_reason": null,
+      "saved_evidence": [
+        {
+          "source": "journald.conf resolved [Journal] ForwardToSyslog",
+          "value": "not set",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "journald configuration files read",
+          "value": 1,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "runtime_evidence": [],
+      "expected_condition": "The resolved [Journal] ForwardToSyslog value is explicitly no.",
+      "reason": "ForwardToSyslog is not explicitly set to no in the resolved journald configuration.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": false,
+      "limitation": "The on-disk configuration is evaluated; the running daemon may not have reloaded it. Treatment of an absent directive is pending PDF verification.",
+      "remediation_concept": "Set ForwardToSyslog=no in a journald drop-in, remove conflicting overrides and restart systemd-journald.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 6.1.1.1.4 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 6.1.1.1.4: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:d79cc3d936cc71485ab298fd5bbf2e1e",
+        "Team Phase 2 Part 4 (L1)"
+      ]
+    },
+    {
+      "check_id": "LOG-02-JRN-ACT",
+      "legacy_alias": "PART4-LOG-L2",
+      "domain": "logging_auditing",
+      "cis_id": "6.1.1.1.1",
+      "cis_title": "Ensure journald service is active",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "effective_only",
+      "status": "PASS",
+      "na_reason": null,
+      "saved_evidence": [],
+      "runtime_evidence": [
+        {
+          "source": "systemd-journald.service active state",
+          "value": "active",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "systemd-journald.service is active.",
+      "reason": "systemd-journald.service is active.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": false,
+      "limitation": "static unit file state is legitimate and is not a failure. An active daemon does not prove persistent storage (LOG-04).",
+      "remediation_concept": "Unmask and start systemd-journald and investigate start failures.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 6.1.1.1.1 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server listing: https://www.tenable.com/audits/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server",
+        "Team Phase 2 Part 4 (L2)"
+      ]
+    },
+    {
+      "check_id": "LOG-03-LOG-PERM",
+      "legacy_alias": "PART4-LOG-L3",
+      "domain": "logging_auditing",
+      "cis_id": "6.1.3.1",
+      "cis_title": "Ensure access to all logfiles has been configured",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "metadata_only",
+      "status": "FAIL",
+      "na_reason": null,
+      "saved_evidence": [],
+      "runtime_evidence": [
+        {
+          "source": "var/log regular files checked (metadata only)",
+          "value": 7,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "unreadable directories or entries",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "broken symbolic links",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "files with unresolvable owner or group",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "Every log file meets its group ceiling: journal 0640 root and root or systemd-journal; login accounting and README 0664 root and root or utmp; cloud logs 0644; sssd and gdm logs 0660; all others 0640 root or syslog and root or adm.",
+      "reason": "1 of 7 log file(s) exceed their access ceiling.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [
+        "apt/history.log: mode 0644 exceeds 0640 (extra other permission r)"
+      ],
+      "supplemental_findings": [],
+      "evidence_redacted": true,
+      "requires_root": true,
+      "limitation": "The grouped matrix follows the team Phase 2 transcription; the full official exception table is pending PDF verification. Rotation settings are not inspected, so drift after rotation is not detected.",
+      "remediation_concept": "Correct mode, owner and group of the listed files and align logrotate and tmpfiles settings to prevent drift.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 6.1.3.1 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 6.1.3.1: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:fca54cd224cde5139ffd6aa15d6b5cce",
+        "Team Phase 2 Part 4 (L3)"
+      ]
+    },
+    {
+      "check_id": "LOG-04-JRN-STOR",
+      "legacy_alias": "PART4-LOG-L4",
+      "domain": "logging_auditing",
+      "cis_id": "6.1.1.1.5",
+      "cis_title": "Ensure journald Storage is configured",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "disk_resolved_plus_runtime_supp",
+      "status": "FAIL",
+      "na_reason": null,
+      "saved_evidence": [
+        {
+          "source": "journald.conf resolved [Journal] Storage",
+          "value": "not set",
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "journald configuration files read",
+          "value": 1,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "runtime_evidence": [],
+      "expected_condition": "The resolved [Journal] Storage value is persistent.",
+      "reason": "Storage is not explicitly set; the default auto does not enforce persistence.",
+      "error_detail": null,
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [
+        "The persistent journal directory does not exist (non-scored)."
+      ],
+      "evidence_redacted": true,
+      "requires_root": false,
+      "limitation": "The on-disk configuration is evaluated; the running daemon may not have reloaded it. A journal directory can exist while nothing is written to it.",
+      "remediation_concept": "Set Storage=persistent in a journald drop-in, remove conflicting overrides and restart systemd-journald.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 6.1.1.1.5 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 6.1.1.1.5: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:3ec85b1adff60f18a8affc32982fefde",
+        "Team Phase 2 Part 4 (L4)"
+      ]
+    },
+    {
+      "check_id": "LOG-05-AIDE-CHK",
+      "legacy_alias": "PART4-LOG-L5",
+      "domain": "logging_auditing",
+      "cis_id": "6.3.2",
+      "cis_title": "Ensure filesystem integrity is regularly checked",
+      "profile": "L1_Server",
+      "assessment_type": "Automated",
+      "verification_status": "tenable_v3.0.0_verified_pdf_pending",
+      "evaluation_basis": "effective_only",
+      "status": "ERROR",
+      "na_reason": null,
+      "saved_evidence": [
+        {
+          "source": "dpkg-query aide installed",
+          "value": true,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "runtime_evidence": [
+        {
+          "source": "AIDE timers found",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "valid AIDE timer",
+          "value": false,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        },
+        {
+          "source": "cron entries invoking aide",
+          "value": 0,
+          "collected_utc": "2026-12-17T09:00:00Z"
+        }
+      ],
+      "expected_condition": "A valid periodic AIDE check is scheduled: an enabled and active AIDE timer whose service runs aide, or a cron job that runs aide with cron active.",
+      "reason": "No valid AIDE schedule was found, but not every schedule source could be read.",
+      "error_detail": "systemctl list-unit-files failed.",
+      "partial_scan": false,
+      "confirmed_violations": [],
+      "supplemental_findings": [
+        "No AIDE baseline database was found; scheduled checks cannot succeed until it is initialised (non-scored)."
+      ],
+      "evidence_redacted": true,
+      "requires_root": true,
+      "limitation": "A schedule does not prove that checks succeed; the baseline database is reported as supplemental context. The app never runs aide or modifies its database.",
+      "remediation_concept": "Install aide, initialise the baseline and enable an AIDE timer or a root cron job that runs aide --check.",
+      "source_refs": [
+        "CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, 6.3.2 (PDF page pending)",
+        "Tenable v3.0.0 L1 Server item 6.3.2: https://www.tenable.com/audits/items/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server.audit:694e3ed14f6ec2d50365fb3b9f4eaeeb",
+        "Team Phase 2 Part 4 (L5)"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+# Backend runtime: Python 3.10+ standard library only. Nothing to install on the lab VM.
+#
+# Test-only dependencies (developer machine, not the lab VM):
+#   python -m pip install pytest==9.2.0 jsonschema==4.26.0 referencing==0.37.0

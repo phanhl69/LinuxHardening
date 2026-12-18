@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clsa.invalid/contracts/run.schema.json",
+  "title": "CLSA run snapshot, schema_version 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_id", "tool_version", "benchmark_id", "benchmark_version", "profile",
+    "rule_set_hash", "host_fingerprint", "os_release", "kernel_release", "environment_type", "init_system",
+    "execution_euid_is_root", "collection_mode", "data_origin", "started_utc", "finished_utc",
+    "scoring_summary", "results"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "run_id": {"$ref": "#/$defs/uuid"},
+    "tool_version": {"$ref": "#/$defs/text"},
+    "benchmark_id": {"const": "CIS_Ubuntu_Linux_22.04_LTS"},
+    "benchmark_version": {"const": "3.0.0"},
+    "profile": {"const": "L1_Server"},
+    "rule_set_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "host_fingerprint": {"type": "string", "pattern": "^[a-zA-Z0-9_.:-]{1,128}$"},
+    "os_release": {"$ref": "#/$defs/text"},
+    "kernel_release": {"$ref": "#/$defs/text"},
+    "environment_type": {"enum": ["bare_metal", "vm", "container"]},
+    "init_system": {"enum": ["systemd", "other"]},
+    "execution_euid_is_root": {"type": "boolean"},
+    "collection_mode": {"const": "read_only"},
+    "data_origin": {"enum": ["synthetic", "lab"]},
+    "started_utc": {"$ref": "#/$defs/utc"},
+    "finished_utc": {"$ref": "#/$defs/utc"},
+    "scoring_summary": {"$ref": "#/$defs/scoring_summary"},
+    "results": {"type": "array", "minItems": 20, "maxItems": 20, "items": {"$ref": "#/$defs/result"}}
+  },
+  "$defs": {
+    "uuid": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$"},
+    "utc": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?(Z|\\+00:00)$"},
+    "text": {"type": "string", "minLength": 1, "maxLength": 2048},
+    "nullable_text": {"anyOf": [{"$ref": "#/$defs/text"}, {"type": "null"}]},
+    "strings": {"type": "array", "maxItems": 128, "items": {"$ref": "#/$defs/text"}},
+    "percent": {"anyOf": [{"type": "number", "minimum": 0, "maximum": 100}, {"type": "null"}]},
+    "count": {"type": "integer", "minimum": 0},
+    "status": {"enum": ["PASS", "FAIL", "ERROR", "MANUAL", "N/A"]},
+    "domain": {"enum": ["network", "access_control", "filesystem_kernel", "logging_auditing"]},
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["PASS", "FAIL", "ERROR", "MANUAL", "N/A"],
+      "properties": {"PASS": {"$ref": "#/$defs/count"}, "FAIL": {"$ref": "#/$defs/count"},
+        "ERROR": {"$ref": "#/$defs/count"}, "MANUAL": {"$ref": "#/$defs/count"}, "N/A": {"$ref": "#/$defs/count"}}
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "counts", "pass_rate", "binary_coverage", "applicable_coverage"],
+      "properties": {
+        "total": {"$ref": "#/$defs/count"},
+        "counts": {"$ref": "#/$defs/counts"},
+        "pass_rate": {"$ref": "#/$defs/percent"},
+        "binary_coverage": {"$ref": "#/$defs/percent"},
+        "applicable_coverage": {"$ref": "#/$defs/percent"}
+      }
+    },
+    "scoring_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "counts", "pass_rate", "binary_coverage", "applicable_coverage", "domains",
+        "partial_scan_error_count", "confirmed_violations_on_error_count", "supplemental_findings_count"],
+      "properties": {
+        "total": {"$ref": "#/$defs/count"},
+        "counts": {"$ref": "#/$defs/counts"},
+        "pass_rate": {"$ref": "#/$defs/percent"},
+        "binary_coverage": {"$ref": "#/$defs/percent"},
+        "applicable_coverage": {"$ref": "#/$defs/percent"},
+        "domains": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["network", "access_control", "filesystem_kernel", "logging_auditing"],
+          "properties": {"network": {"$ref": "#/$defs/metrics"}, "access_control": {"$ref": "#/$defs/metrics"},
+            "filesystem_kernel": {"$ref": "#/$defs/metrics"}, "logging_auditing": {"$ref": "#/$defs/metrics"}}
+        },
+        "partial_scan_error_count": {"$ref": "#/$defs/count"},
+        "confirmed_violations_on_error_count": {"$ref": "#/$defs/count"},
+        "supplemental_findings_count": {"$ref": "#/$defs/count"}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "value", "collected_utc"],
+      "properties": {
+        "source": {"$ref": "#/$defs/text"},
+        "value": {"type": ["string", "number", "boolean"]},
+        "collected_utc": {"$ref": "#/$defs/utc"}
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check_id", "legacy_alias", "domain", "cis_id", "cis_title", "profile", "assessment_type",
+        "verification_status", "evaluation_basis", "status", "na_reason", "saved_evidence", "runtime_evidence",
+        "expected_condition", "reason", "error_detail", "partial_scan", "confirmed_violations",
+        "supplemental_findings", "evidence_redacted", "requires_root", "limitation", "remediation_concept",
+        "source_refs"],
+      "properties": {
+        "check_id": {"type": "string", "pattern": "^(NET|ACC|FSK|LOG)-[0-9]{2}-[A-Z0-9-]+$"},
+        "legacy_alias": {"$ref": "#/$defs/text"},
+        "domain": {"$ref": "#/$defs/domain"},
+        "cis_id": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)*$"},
+        "cis_title": {"$ref": "#/$defs/text"},
+        "profile": {"const": "L1_Server"},
+        "assessment_type": {"enum": ["Automated", "Manual", "TBD_PDF_Check"]},
+        "verification_status": {"enum": ["tenable_v3.0.0_verified_pdf_pending", "official_pdf_verified"]},
+        "evaluation_basis": {"$ref": "#/$defs/text"},
+        "status": {"$ref": "#/$defs/status"},
+        "na_reason": {"$ref": "#/$defs/nullable_text"},
+        "saved_evidence": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/evidence"}},
+        "runtime_evidence": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/evidence"}},
+        "expected_condition": {"$ref": "#/$defs/text"},
+        "reason": {"$ref": "#/$defs/text"},
+        "error_detail": {"$ref": "#/$defs/nullable_text"},
+        "partial_scan": {"type": "boolean"},
+        "confirmed_violations": {"$ref": "#/$defs/strings"},
+        "supplemental_findings": {"$ref": "#/$defs/strings"},
+        "evidence_redacted": {"const": true},
+        "requires_root": {"type": "boolean"},
+        "limitation": {"$ref": "#/$defs/nullable_text"},
+        "remediation_concept": {"$ref": "#/$defs/text"},
+        "source_refs": {"$ref": "#/$defs/strings"}
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "N/A"}}}, "then": {"properties": {"na_reason": {"$ref": "#/$defs/text"}}}},
+        {"if": {"properties": {"status": {"const": "ERROR"}}}, "then": {"properties": {"error_detail": {"$ref": "#/$defs/text"}}}},
+        {"if": {"properties": {"partial_scan": {"const": true}}}, "then": {"properties": {"status": {"const": "ERROR"}}}}
+      ]
+    }
+  }
+}

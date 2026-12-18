@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clsa.invalid/contracts/comparison.schema.json",
+  "title": "CLSA before/after comparison, schema_version 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "before_run_id", "after_run_id", "comparable", "reasons", "warnings",
+    "before_summary", "after_summary", "delta_pass_rate_pp", "delta_binary_coverage_pp",
+    "delta_applicable_coverage_pp", "matched_set", "transitions", "transition_counts"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "before_run_id": {"$ref": "run.schema.json#/$defs/uuid"},
+    "after_run_id": {"$ref": "run.schema.json#/$defs/uuid"},
+    "comparable": {"enum": ["yes", "no", "partial_with_warning"]},
+    "reasons": {"$ref": "run.schema.json#/$defs/strings"},
+    "warnings": {"$ref": "run.schema.json#/$defs/strings"},
+    "before_summary": {"$ref": "run.schema.json#/$defs/scoring_summary"},
+    "after_summary": {"$ref": "run.schema.json#/$defs/scoring_summary"},
+    "delta_pass_rate_pp": {"$ref": "#/$defs/delta"},
+    "delta_binary_coverage_pp": {"$ref": "#/$defs/delta"},
+    "delta_applicable_coverage_pp": {"$ref": "#/$defs/delta"},
+    "matched_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check_ids", "count", "before_pass_rate", "after_pass_rate", "delta_pp"],
+      "properties": {
+        "check_ids": {"type": "array", "maxItems": 20, "items": {"type": "string"}},
+        "count": {"type": "integer", "minimum": 0},
+        "before_pass_rate": {"$ref": "run.schema.json#/$defs/percent"},
+        "after_pass_rate": {"$ref": "run.schema.json#/$defs/percent"},
+        "delta_pp": {"$ref": "#/$defs/delta"}
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["check_id", "cis_id", "domain", "before_status", "after_status", "classification"],
+        "properties": {
+          "check_id": {"type": "string"},
+          "cis_id": {"type": "string"},
+          "domain": {"$ref": "run.schema.json#/$defs/domain"},
+          "before_status": {"$ref": "run.schema.json#/$defs/status"},
+          "after_status": {"$ref": "run.schema.json#/$defs/status"},
+          "classification": {"$ref": "#/$defs/classification"}
+        }
+      }
+    },
+    "transition_counts": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/classification"},
+      "additionalProperties": {"type": "integer", "minimum": 0}
+    }
+  },
+  "if": {"properties": {"comparable": {"const": "no"}}},
+  "then": {"properties": {"delta_pass_rate_pp": {"type": "null"}, "delta_binary_coverage_pp": {"type": "null"},
+    "delta_applicable_coverage_pp": {"type": "null"}, "transitions": {"maxItems": 0}, "reasons": {"minItems": 1}}},
+  "else": {"properties": {"reasons": {"maxItems": 0}}},
+  "$defs": {
+    "delta": {"anyOf": [{"type": "number", "minimum": -100, "maximum": 100}, {"type": "null"}]},
+    "classification": {"enum": ["remediated", "regression", "visibility_gain", "visibility_loss", "scope_shift",
+      "other", "unchanged"]}
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clsa.invalid/contracts/catalog.schema.json",
+  "title": "CLSA pinned rule catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["catalog_id", "benchmark_id", "benchmark_version", "profile", "evaluation_revision", "rules",
+    "rule_set_hash"],
+  "properties": {
+    "catalog_id": {"type": "string", "minLength": 1},
+    "benchmark_id": {"const": "CIS_Ubuntu_Linux_22.04_LTS"},
+    "benchmark_version": {"const": "3.0.0"},
+    "profile": {"const": "L1_Server"},
+    "evaluation_revision": {"type": "string", "minLength": 1},
+    "rule_set_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "rules": {"type": "array", "minItems": 20, "maxItems": 20, "items": {"$ref": "#/$defs/rule"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "texts": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check_id", "legacy_alias", "domain", "benchmark_id", "benchmark_version", "profile", "cis_id",
+        "cis_title", "assessment_type", "verification_status", "evaluation_basis", "applicability", "depends_on",
+        "requires_root", "read_only_collectors", "saved_evidence_spec", "runtime_evidence_spec",
+        "expected_condition", "decision_rules", "partial_scan_policy", "supplemental_checks", "redaction_rules",
+        "security_rationale", "limitations_and_fp", "remediation_concept", "source_refs"],
+      "properties": {
+        "check_id": {"type": "string", "pattern": "^(NET|ACC|FSK|LOG)-[0-9]{2}-[A-Z0-9-]+$"},
+        "legacy_alias": {"$ref": "#/$defs/text"},
+        "domain": {"enum": ["network", "access_control", "filesystem_kernel", "logging_auditing"]},
+        "benchmark_id": {"const": "CIS_Ubuntu_Linux_22.04_LTS"},
+        "benchmark_version": {"const": "3.0.0"},
+        "profile": {"const": "L1_Server"},
+        "cis_id": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)*$"},
+        "cis_title": {"$ref": "#/$defs/text"},
+        "assessment_type": {"enum": ["Automated", "Manual", "TBD_PDF_Check"]},
+        "verification_status": {"enum": ["tenable_v3.0.0_verified_pdf_pending", "official_pdf_verified"]},
+        "evaluation_basis": {"enum": ["dual_persistent_effective", "effective_only", "disk_resolved_plus_runtime_supp",
+          "metadata_only", "package_syntax_policy"]},
+        "applicability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["os", "init_system", "kernel_isolation", "package_prereqs", "server_role_notes"],
+          "properties": {"os": {"$ref": "#/$defs/text"}, "init_system": {"$ref": "#/$defs/text"},
+            "kernel_isolation": {"$ref": "#/$defs/text"}, "package_prereqs": {"$ref": "#/$defs/texts"},
+            "server_role_notes": {"$ref": "#/$defs/text"}}
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["parent_check_id", "propagation"],
+            "properties": {"parent_check_id": {"$ref": "#/$defs/text"}, "propagation": {"const": "none_context_only"}}
+          }
+        },
+        "requires_root": {"type": "boolean"},
+        "read_only_collectors": {"$ref": "#/$defs/texts"},
+        "saved_evidence_spec": {"$ref": "#/$defs/text"},
+        "runtime_evidence_spec": {"$ref": "#/$defs/text"},
+        "expected_condition": {"$ref": "#/$defs/text"},
+        "decision_rules": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["PASS", "FAIL", "ERROR", "MANUAL", "NA"],
+          "properties": {"PASS": {"$ref": "#/$defs/text"}, "FAIL": {"$ref": "#/$defs/text"},
+            "ERROR": {"$ref": "#/$defs/text"}, "MANUAL": {"$ref": "#/$defs/text"}, "NA": {"$ref": "#/$defs/text"}}
+        },
+        "partial_scan_policy": {"enum": ["single_object", "multi_object_error_with_violations"]},
+        "supplemental_checks": {"$ref": "#/$defs/texts"},
+        "redaction_rules": {"$ref": "#/$defs/texts"},
+        "security_rationale": {"$ref": "#/$defs/text"},
+        "limitations_and_fp": {"$ref": "#/$defs/texts"},
+        "remediation_concept": {"$ref": "#/$defs/text"},
+        "source_refs": {"$ref": "#/$defs/texts"}
+      }
+    }
+  }
+}
