@@ -50,6 +50,9 @@ def cmd_audit(args):
         return REFUSED
     check_pseudonym(args.lab_id)
     output = Path(args.output)
+    if not output.parent.is_dir():
+        print(f"Output directory does not exist: {output.parent}", file=sys.stderr)
+        return INVALID
     if output.exists():
         print(f"{output} exists; snapshots are never overwritten. Choose a new path.", file=sys.stderr)
         return INVALID

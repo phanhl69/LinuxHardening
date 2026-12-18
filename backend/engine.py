@@ -1,4 +1,5 @@
 """Preflight, evaluation of the 20 checks and assembly of the run snapshot."""
+import ipaddress
 import re
 import uuid
 from datetime import datetime, timezone
@@ -11,7 +12,14 @@ from .redaction import clean_result
 from .scoring import summarize
 
 PSEUDONYM = re.compile(r"[a-zA-Z0-9_.:-]{1,64}")
-IPV4 = re.compile(r"(?:\d{1,3}\.){3}\d{1,3}")
+
+
+def is_ip_address(value):
+    try:
+        ipaddress.ip_address(value)
+        return True
+    except ValueError:
+        return False
 
 
 class PreflightError(Exception):
@@ -62,7 +70,7 @@ def preflight(host):
 
 
 def check_pseudonym(label):
-    if not PSEUDONYM.fullmatch(label or "") or IPV4.fullmatch(label):
+    if not isinstance(label, str) or not PSEUDONYM.fullmatch(label) or is_ip_address(label):
         raise ValueError("lab-id must be a pseudonym of 1-64 letters, digits, '.', '_', ':' or '-', not an address.")
     return label
 

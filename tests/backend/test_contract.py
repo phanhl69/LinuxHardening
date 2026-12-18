@@ -95,7 +95,9 @@ def test_preflight_fails_closed(catalog, release):
         run_audit(host, catalog, "lab-vm-01")
 
 
-@pytest.mark.parametrize("label", ["192.0.2.10", "", "has space", "x" * 65])
+@pytest.mark.parametrize("label", [
+    "192.0.2.10", "::1", "2001:db8::1", "::ffff:192.0.2.1", "", "has space", "x" * 65,
+])
 def test_lab_id_must_be_pseudonym(catalog, label):
     with pytest.raises(ValueError):
         run_audit(ubuntu_host(), catalog, label)
@@ -107,6 +109,13 @@ def test_lab_id_must_be_pseudonym(catalog, label):
     (lambda d: d["results"][0].update(partial_scan=True), "partial_scan"),
     (lambda d: d["results"][0]["runtime_evidence"][0].update(collected_utc="2020-01-01T00:00:00Z"), "window"),
     (lambda d: d["results"][0].update(cis_title="Other"), "conflicts"),
+    (lambda d: d["results"][0].update(requires_root=1), "conflicts"),
+    (lambda d: d["results"].__setitem__(0, []), "Expected one result"),
+    (lambda d: d["results"][0].update(check_id=["NET-01-SSH-ROOT"]), "check_id"),
+    (lambda d: d["results"][0].update(status={}), "Invalid status"),
+    (lambda d: d["results"][0].update(saved_evidence=123), "must be a list"),
+    (lambda d: d["scoring_summary"].update(pass_rate="75.0"), "scoring_summary"),
+    (lambda d: d.update(host_fingerprint="2001:db8::1"), "pseudonym"),
     (lambda d: d.update(extra=1), "unexpected"),
     (lambda d: d.update(rule_set_hash="b" * 64), "rule_set_hash"),
     (lambda d: d["results"].pop(), "one result"),
@@ -131,7 +140,9 @@ def test_redaction_keeps_safe_text():
 
 
 def test_snapshot_never_contains_account_names_or_hashes(catalog):
-    host = ubuntu_host().cmd(("passwd", "-S", "-a"), "labadmin P 12/01/2026 0 99999 7 -1\n")
+    host = (ubuntu_host()
+            .cmd(("passwd", "-S", "-a"), "labadmin P 12/01/2026 0 99999 7 -1\n")
+            .file("/var/log/syslog", mode=0o666, uid=1000, gid=1000))
     text = json.dumps(run_audit(host, catalog, "lab-vm-01"))
     assert "labadmin" not in text and "$6$" not in text
 
@@ -192,6 +203,17 @@ def test_cli_compare(tmp_path):
     (tmp_path / "bad.json").write_text("{")
     assert cli.main(["compare", "--before", str(tmp_path / "bad.json"), "--after",
                      str(fixtures / "demo_after.json"), "--output", str(tmp_path / "x.json")]) == cli.INVALID
+
+
+def test_write_missing_directory_fails_cleanly(tmp_path):
+    missing = tmp_path / "missing" / "run.json"
+    with pytest.raises(SnapshotError, match="Output directory"):
+        write_json(missing, {"a": 1})
+    assert cli.main(["audit", "--output", str(missing), "--lab-id", "lab-vm-01", "--confirm-authorized"]) == cli.INVALID
+    fixtures = ROOT / "fixtures"
+    assert cli.main(["compare", "--before", str(fixtures / "demo_before.json"), "--after",
+                     str(fixtures / "demo_after.json"), "--output", str(missing)]) == cli.INVALID
+    assert cli.main(["demo", "--output-dir", str(tmp_path / "missing")]) == cli.INVALID
 
 
 def test_cli_catalog(capsys):

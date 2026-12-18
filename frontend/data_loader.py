@@ -1,4 +1,5 @@
 """Offline validation boundary for sanitized CLSA documents."""
+import ipaddress
 import json
 import math
 import re
@@ -287,8 +288,12 @@ def validate_snapshot(data, *, pinned: Catalog | None = None):
                          ("host_fingerprint", r"[a-zA-Z0-9_.:-]{1,128}")):
         _text(data[key])
         require(re.fullmatch(pattern, data[key]), f"Invalid {key}.")
-    require(not re.fullmatch(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}", data["host_fingerprint"]),
-            "Use a host pseudonym.")
+    try:
+        ipaddress.ip_address(data["host_fingerprint"])
+    except ValueError:
+        pass
+    else:
+        raise ValidationError("Use a host pseudonym.")
     for key in ("os_release", "kernel_release", "tool_version"):
         _text(data[key])
     _enum(data["environment_type"], {"bare_metal", "vm", "container"}, "environment_type")

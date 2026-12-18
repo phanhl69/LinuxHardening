@@ -230,9 +230,11 @@ def logfile_access(ctx):
             owner_ok = owner in owners or (default_rule and meta.uid < first_regular)
             group_ok = group in group_names or (default_rule and meta.gid in system_groups)
             if not owner_ok and not (default_rule and not problems):
-                problems.append(f"owner {_label(owner)} not allowed")
+                owner_kind = "root" if meta.uid == 0 else "regular" if meta.uid >= first_regular else "system"
+                problems.append(f"owner ({owner_kind} account) not allowed")
             if not group_ok:
-                problems.append(f"group {_label(group)} not allowed")
+                group_kind = "root" if meta.gid == 0 else "system" if meta.gid in system_groups else "non-system"
+                problems.append(f"group ({group_kind} group) not allowed")
             if problems:
                 violations.append(f"{_label(relative)}: " + "; ".join(problems))
             elif not owner_ok or outside:

@@ -115,6 +115,15 @@ def test_log_contents_are_never_read_and_paths_are_relative(host):
     assert outcome.violations[0].startswith("we_ird_name.log:")
 
 
+def test_logfile_violations_do_not_expose_account_or_group_names(host):
+    host.file("/var/log/syslog", mode=0o666, uid=1000, gid=1000)
+    outcome = evaluate("LOG-03-LOG-PERM", host)
+    assert outcome.status == "FAIL"
+    joined = " ".join(outcome.violations)
+    assert "labadmin" not in joined
+    assert "regular account" in joined and "non-system group" in joined
+
+
 def aide_cron(host, line, cron_state="active"):
     host.cmd(TIMERS, "apt-daily.timer enabled enabled\n")
     host.file("/etc/cron.d/aide", line)

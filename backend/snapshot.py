@@ -3,6 +3,7 @@
 contracts/*.schema.json is the published contract; this module enforces the same
 structure plus the cross-field invariants a schema cannot express.
 """
+import ipaddress
 import json
 import math
 import os
@@ -59,6 +60,8 @@ def _same_metrics(actual, expected):
                 return False
         elif isinstance(value, float) or isinstance(actual[key], float):
             if value is None or actual[key] is None or isinstance(actual[key], bool) \
+                    or not isinstance(actual[key], (int, float)) \
+                    or not math.isfinite(actual[key]) \
                     or not math.isclose(actual[key], value, rel_tol=0, abs_tol=1e-9):
                 return False
         elif type(actual[key]) is not type(value) or actual[key] != value:
@@ -80,21 +83,38 @@ def validate_run(doc, catalog):
     _require(isinstance(doc["execution_euid_is_root"], bool), "execution_euid_is_root must be boolean.")
     for key in ("tool_version", "host_fingerprint", "os_release", "kernel_release"):
         _require(isinstance(doc[key], str) and doc[key].strip(), f"Missing {key}.")
+    try:
+        ipaddress.ip_address(doc["host_fingerprint"])
+    except ValueError:
+        pass
+    else:
+        raise SnapshotError("host_fingerprint must be a pseudonym, not an IP address.")
     started, finished = parse_utc(doc["started_utc"]), parse_utc(doc["finished_utc"])
     _require(started <= finished, "finished_utc precedes started_utc.")
     rules = {rule["check_id"]: rule for rule in catalog["rules"]}
     results = doc["results"]
-    _require(isinstance(results, list) and len(results) == len(rules), "Expected one result per catalog rule.")
-    _require({r.get("check_id") for r in results if isinstance(r, dict)} == set(rules),
-             "Results must cover every catalog check_id exactly once.")
+    _require(isinstance(results, list) and len(results) == len(rules) and all(isinstance(r, dict) for r in results),
+             "Expected one result per catalog rule.")
     for row in results:
         _require(set(row) == set(RESULT_FIELDS), "A result has missing or unexpected fields.")
+        _require(isinstance(row["check_id"], str) and row["check_id"] in rules,
+                 "Results must cover every catalog check_id exactly once.")
+    _require(len({row["check_id"] for row in results}) == len(rules),
+             "Results must cover every catalog check_id exactly once.")
+    for row in results:
         rule = rules[row["check_id"]]
         for key in CATALOG_COPIED:
-            _require(row[key] == rule[key], f"{row['check_id']} {key} conflicts with the catalog.")
-        _require(row["status"] in STATUSES, "Invalid status.")
-        _require(row["status"] != NA or row["na_reason"], "N/A requires na_reason.")
-        _require(row["status"] != ERROR or row["error_detail"], "ERROR requires error_detail.")
+            _require(type(row[key]) is type(rule[key]) and row[key] == rule[key],
+                     f"{row['check_id']} {key} conflicts with the catalog.")
+        _require(isinstance(row["status"], str) and row["status"] in STATUSES, "Invalid status.")
+        for key in ("expected_condition", "reason", "remediation_concept"):
+            _require(isinstance(row[key], str) and row[key].strip(), f"Invalid {key}.")
+        for key in ("na_reason", "error_detail", "limitation"):
+            _require(row[key] is None or isinstance(row[key], str), f"Invalid {key}.")
+        _require(row["status"] != NA or (isinstance(row["na_reason"], str) and row["na_reason"].strip()),
+                 "N/A requires na_reason.")
+        _require(row["status"] != ERROR or (isinstance(row["error_detail"], str) and row["error_detail"].strip()),
+                 "ERROR requires error_detail.")
         _require(isinstance(row["partial_scan"], bool) and (not row["partial_scan"] or row["status"] == ERROR),
                  "partial_scan requires ERROR.")
         _require(row["evidence_redacted"] is True, "Only redacted evidence is accepted.")
@@ -102,10 +122,15 @@ def validate_run(doc, catalog):
             _require(isinstance(row[key], list) and all(isinstance(s, str) for s in row[key]),
                      f"{key} must be a list of strings.")
         for key in ("saved_evidence", "runtime_evidence"):
+            _require(isinstance(row[key], list), f"{key} must be a list.")
             for item in row[key]:
                 _require(isinstance(item, dict) and set(item) == {"source", "value", "collected_utc"},
                          "Invalid evidence item.")
-                _require(isinstance(item["value"], (str, int, float, bool)), "Evidence values must be scalar.")
+                _require(isinstance(item["source"], str) and item["source"].strip(), "Invalid evidence source.")
+                val = item["value"]
+                _require(isinstance(val, (str, int, float, bool))
+                         and (not isinstance(val, float) or math.isfinite(val)),
+                         "Evidence values must be scalar.")
                 _require(started <= parse_utc(item["collected_utc"]) <= finished,
                          "Evidence collected outside the run window.")
     _require({r["domain"] for r in results} == set(DOMAINS), "Results must cover the four domains.")
@@ -130,6 +155,7 @@ def load_json(path):
 def write_json(path, doc, overwrite=False):
     """Write atomically; refuse to replace an existing file unless overwrite is set."""
     path = Path(path)
+    _require(path.parent.is_dir(), f"Output directory does not exist: {path.parent}")
     data = (json.dumps(doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     descriptor, temp = tempfile.mkstemp(prefix=".clsa-", dir=path.parent)
     try:

@@ -34,6 +34,8 @@ def test_mixed_statuses_present(demo_before):
     ({"profile": "L2_Workstation"}, "profile"),
     ({"benchmark_id": "another"}, "benchmark_id"),
     ({"started_utc": "2026-12-16T00:00:00Z", "finished_utc": "2026-12-15T00:00:00Z"}, "finished_utc"),
+    ({"host_fingerprint": "192.0.2.1"}, "pseudonym"),
+    ({"host_fingerprint": "2001:db8::1"}, "pseudonym"),
 ])
 def test_invalid_run_metadata(demo_before, updates, reason):
     demo_before.update(updates)
