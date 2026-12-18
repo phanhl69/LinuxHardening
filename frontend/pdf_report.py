@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
 import re
 from xml.sax.saxutils import escape as xml_escape
 
@@ -11,6 +12,8 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.platypus import (
     PageBreak,
@@ -29,11 +32,45 @@ from formatting import (
     STATUS_ORDER,
     TENABLE_URL,
     TRANSITION_CLASS_LABELS,
+    display_timezone_name,
     fmt_pct,
     fmt_pp,
-    fmt_utc,
+    fmt_timestamp,
+    report_generated_timestamp,
     verification_note,
 )
+
+_DEJAVU_DIR = Path("/usr/share/fonts/truetype/dejavu")
+_DEJAVU_FILES = {
+    "DejaVuSans": _DEJAVU_DIR / "DejaVuSans.ttf",
+    "DejaVuSans-Bold": _DEJAVU_DIR / "DejaVuSans-Bold.ttf",
+    "DejaVuSans-Oblique": _DEJAVU_DIR / "DejaVuSans-Oblique.ttf",
+    "DejaVuSans-BoldOblique": _DEJAVU_DIR / "DejaVuSans-BoldOblique.ttf",
+}
+
+
+def _resolve_fonts() -> tuple[str, str]:
+    """Register Unicode DejaVu Sans TTF fonts when available; fall back to Helvetica."""
+    if all(path.is_file() for path in _DEJAVU_FILES.values()):
+        try:
+            registered = set(pdfmetrics.getRegisteredFontNames())
+            for name, path in _DEJAVU_FILES.items():
+                if name not in registered:
+                    pdfmetrics.registerFont(TTFont(name, str(path)))
+            pdfmetrics.registerFontFamily(
+                "DejaVuSans",
+                normal="DejaVuSans",
+                bold="DejaVuSans-Bold",
+                italic="DejaVuSans-Oblique",
+                boldItalic="DejaVuSans-BoldOblique",
+            )
+            return "DejaVuSans", "DejaVuSans-Bold"
+        except Exception:
+            pass
+    return "Helvetica", "Helvetica-Bold"
+
+
+FONT_REGULAR, FONT_BOLD = _resolve_fonts()
 
 # Section 2.4 domain headings for the PDF report.
 PDF_DOMAIN_LABELS = {
@@ -86,60 +123,60 @@ def _styles():
     base = getSampleStyleSheet()
     return {
         "cover_kicker": ParagraphStyle(
-            "CoverKicker", parent=base["Normal"], fontName="Helvetica-Bold", fontSize=11,
+            "CoverKicker", parent=base["Normal"], fontName=FONT_BOLD, fontSize=11,
             leading=15, textColor=NAVY, spaceAfter=6,
         ),
         "cover_title": ParagraphStyle(
-            "CoverTitle", parent=base["Title"], fontName="Helvetica-Bold", fontSize=22,
-            leading=28, textColor=NAVY, alignment=0, spaceAfter=8,
+            "CoverTitle", parent=base["Title"], fontName=FONT_BOLD, fontSize=19,
+            leading=25, textColor=NAVY, alignment=0, spaceAfter=8,
         ),
         "cover_sub": ParagraphStyle(
-            "CoverSub", parent=base["Normal"], fontName="Helvetica", fontSize=11.5,
+            "CoverSub", parent=base["Normal"], fontName=FONT_REGULAR, fontSize=11.5,
             leading=16, textColor=MUTED_GRAY, spaceAfter=14,
         ),
         "h1": ParagraphStyle(
-            "SectionH1", parent=base["Heading1"], fontName="Helvetica-Bold", fontSize=14,
+            "SectionH1", parent=base["Heading1"], fontName=FONT_BOLD, fontSize=14,
             leading=18, textColor=NAVY, spaceBefore=14, spaceAfter=6, keepWithNext=True,
         ),
         "h2": ParagraphStyle(
-            "SectionH2", parent=base["Heading2"], fontName="Helvetica-Bold", fontSize=11,
+            "SectionH2", parent=base["Heading2"], fontName=FONT_BOLD, fontSize=11,
             leading=15, textColor=NAVY, spaceBefore=10, spaceAfter=4, keepWithNext=True,
         ),
         "body": ParagraphStyle(
-            "BodyText", parent=base["Normal"], fontName="Helvetica", fontSize=9.5,
+            "BodyText", parent=base["Normal"], fontName=FONT_REGULAR, fontSize=9.5,
             leading=13.5, textColor=BODY_BLACK, spaceAfter=5, splitLongWords=1,
         ),
         "muted": ParagraphStyle(
-            "MutedText", parent=base["Normal"], fontName="Helvetica", fontSize=8.5,
+            "MutedText", parent=base["Normal"], fontName=FONT_REGULAR, fontSize=8.5,
             leading=12, textColor=MUTED_GRAY, spaceAfter=4, splitLongWords=1,
         ),
         "muted_keep": ParagraphStyle(
-            "MutedTextKeep", parent=base["Normal"], fontName="Helvetica", fontSize=8.5,
+            "MutedTextKeep", parent=base["Normal"], fontName=FONT_REGULAR, fontSize=8.5,
             leading=12, textColor=MUTED_GRAY, spaceAfter=4, splitLongWords=1, keepWithNext=True,
         ),
         "bullet": ParagraphStyle(
-            "BulletText", parent=base["Normal"], fontName="Helvetica", fontSize=9.2,
+            "BulletText", parent=base["Normal"], fontName=FONT_REGULAR, fontSize=9.2,
             leading=13, textColor=BODY_BLACK, leftIndent=12, firstLineIndent=-8,
             spaceAfter=3, splitLongWords=1,
         ),
         "cell": ParagraphStyle(
-            "TableCell", parent=base["Normal"], fontName="Helvetica", fontSize=8.2,
+            "TableCell", parent=base["Normal"], fontName=FONT_REGULAR, fontSize=8.2,
             leading=11, textColor=BODY_BLACK, splitLongWords=1,
         ),
         "cell_bold": ParagraphStyle(
-            "TableCellBold", parent=base["Normal"], fontName="Helvetica-Bold", fontSize=8.2,
+            "TableCellBold", parent=base["Normal"], fontName=FONT_BOLD, fontSize=8.2,
             leading=11, textColor=NAVY, splitLongWords=1,
         ),
         "cell_muted": ParagraphStyle(
-            "TableCellMuted", parent=base["Normal"], fontName="Helvetica", fontSize=7.8,
+            "TableCellMuted", parent=base["Normal"], fontName=FONT_REGULAR, fontSize=7.8,
             leading=10.5, textColor=MUTED_GRAY, splitLongWords=1,
         ),
         "kpi_label": ParagraphStyle(
-            "KpiLabel", parent=base["Normal"], fontName="Helvetica-Bold", fontSize=8,
+            "KpiLabel", parent=base["Normal"], fontName=FONT_BOLD, fontSize=8,
             leading=10.5, textColor=MUTED_GRAY,
         ),
         "kpi_value": ParagraphStyle(
-            "KpiValue", parent=base["Normal"], fontName="Helvetica-Bold", fontSize=15,
+            "KpiValue", parent=base["Normal"], fontName=FONT_BOLD, fontSize=15,
             leading=19, textColor=NAVY,
         ),
     }
@@ -176,17 +213,17 @@ class _NumberedCanvas(canvas.Canvas):
         self.setLineWidth(0.5)
         header_y = height - 13 * mm
         self.line(MARGIN_X, header_y, width - MARGIN_X, header_y)
-        self.setFont("Helvetica-Bold", 8)
+        self.setFont(FONT_BOLD, 8)
         self.setFillColor(NAVY)
         self.drawString(MARGIN_X, header_y + 2.5 * mm, "CIS Linux Security Auditor (CLSA)")
-        self.setFont("Helvetica", 8)
+        self.setFont(FONT_REGULAR, 8)
         self.setFillColor(MUTED_GRAY)
         tag = "Synthetic Demonstration Data" if self._synthetic else "Lab Assessment"
         self.drawRightString(width - MARGIN_X, header_y + 2.5 * mm, tag)
         # Footer
         footer_y = 13 * mm
         self.line(MARGIN_X, footer_y, width - MARGIN_X, footer_y)
-        self.setFont("Helvetica", 8)
+        self.setFont(FONT_REGULAR, 8)
         self.setFillColor(MUTED_GRAY)
         self.drawString(MARGIN_X, footer_y - 4 * mm,
                         "Selected 20-check subset (CIS Ubuntu 22.04 v3.0.0 L1 Server) — Not full CIS compliance")
@@ -230,7 +267,7 @@ def _status_bar_chart(counts: dict, width: float) -> Drawing:
     values = [counts.get(s, 0) for s in STATUS_ORDER]
     drawing = Drawing(width, height)
     drawing.add(String(0, height - 12, "Assessment Status Distribution",
-                       fontName="Helvetica-Bold", fontSize=9, fillColor=NAVY))
+                       fontName=FONT_BOLD, fontSize=9, fillColor=NAVY))
     max_val = max(values) if values and max(values) > 0 else 1
     bar_area_x = 66
     bar_area_w = width - 102
@@ -239,7 +276,7 @@ def _status_bar_chart(counts: dict, width: float) -> Drawing:
     for idx, status in enumerate(STATUS_ORDER):
         val = counts.get(status, 0)
         y = top_y - idx * row_h
-        drawing.add(String(0, y + 3, status, fontName="Helvetica-Bold", fontSize=8.5,
+        drawing.add(String(0, y + 3, status, fontName=FONT_BOLD, fontSize=8.5,
                            fillColor=PDF_STATUS_COLORS[status]))
         # Track background
         drawing.add(Rect(bar_area_x, y + 1, bar_area_w, 11, fillColor=NAVY_TINT,
@@ -249,7 +286,7 @@ def _status_bar_chart(counts: dict, width: float) -> Drawing:
             drawing.add(Rect(bar_area_x, y + 1, bar_w, 11,
                              fillColor=PDF_STATUS_COLORS[status], strokeWidth=0))
         drawing.add(String(bar_area_x + bar_area_w + 6, y + 3, str(val),
-                           fontName="Helvetica-Bold", fontSize=8.5, fillColor=BODY_BLACK))
+                           fontName=FONT_BOLD, fontSize=8.5, fillColor=BODY_BLACK))
     return drawing
 
 
@@ -258,12 +295,12 @@ def _comparison_chart(before_counts: dict, after_counts: dict, width: float) -> 
     height = 148
     drawing = Drawing(width, height)
     drawing.add(String(0, height - 12, "Status Distribution: Before vs After",
-                       fontName="Helvetica-Bold", fontSize=9, fillColor=NAVY))
+                       fontName=FONT_BOLD, fontSize=9, fillColor=NAVY))
     # Legend
     drawing.add(Rect(width - 120, height - 13, 8, 8, fillColor=colors.HexColor("#64748B"), strokeWidth=0))
-    drawing.add(String(width - 108, height - 12, "Before", fontName="Helvetica", fontSize=8, fillColor=BODY_BLACK))
+    drawing.add(String(width - 108, height - 12, "Before", fontName=FONT_REGULAR, fontSize=8, fillColor=BODY_BLACK))
     drawing.add(Rect(width - 62, height - 13, 8, 8, fillColor=NAVY, strokeWidth=0))
-    drawing.add(String(width - 50, height - 12, "After", fontName="Helvetica", fontSize=8, fillColor=BODY_BLACK))
+    drawing.add(String(width - 50, height - 12, "After", fontName=FONT_REGULAR, fontSize=8, fillColor=BODY_BLACK))
 
     chart = VerticalBarChart()
     chart.x = 28
@@ -274,7 +311,7 @@ def _comparison_chart(before_counts: dict, after_counts: dict, width: float) -> 
     a_vals = [after_counts.get(s, 0) for s in STATUS_ORDER]
     chart.data = [b_vals, a_vals]
     chart.categoryAxis.categoryNames = STATUS_ORDER
-    chart.categoryAxis.labels.fontName = "Helvetica-Bold"
+    chart.categoryAxis.labels.fontName = FONT_BOLD
     chart.categoryAxis.labels.fontSize = 8
     chart.categoryAxis.labels.fillColor = BODY_BLACK
     chart.valueAxis.valueMin = 0
@@ -282,7 +319,7 @@ def _comparison_chart(before_counts: dict, after_counts: dict, width: float) -> 
     top = max(5, ((max_v + 4) // 5) * 5)
     chart.valueAxis.valueMax = top
     chart.valueAxis.valueStep = max(1, (top + 3) // 4 if top % 5 else 5)
-    chart.valueAxis.labels.fontName = "Helvetica"
+    chart.valueAxis.labels.fontName = FONT_REGULAR
     chart.valueAxis.labels.fontSize = 7.5
     chart.valueAxis.gridStrokeColor = BORDER_GRAY
     chart.valueAxis.gridStrokeWidth = 0.3
@@ -293,7 +330,7 @@ def _comparison_chart(before_counts: dict, after_counts: dict, width: float) -> 
     chart.bars[1].strokeWidth = 0
     chart.barLabelFormat = "%d"
     chart.barLabels.nudge = 4
-    chart.barLabels.fontName = "Helvetica"
+    chart.barLabels.fontName = FONT_REGULAR
     chart.barLabels.fontSize = 7.5
     drawing.add(chart)
     return drawing
@@ -316,7 +353,7 @@ def _evidence_lines(row: dict) -> list[str]:
         for item in row.get(bucket) or []:
             src = item.get("source", "unknown")
             val = item.get("value", "")
-            ts = fmt_utc(item.get("collected_utc"))
+            ts = fmt_timestamp(item.get("collected_utc"))
             lines.append(f"[{label}] {src}: {val} ({ts})")
     return lines
 
@@ -348,10 +385,14 @@ def _add_cover(story, run: dict, st, width: float, *, comparison=None, before=No
         ))
         story.append(Spacer(1, 6 * mm))
 
+    ts_note = "Synthetic fixture timestamp" if synthetic else "Lab assessment timestamp"
     date_text = (
-        f"Before: {_esc(fmt_utc(before.get('finished_utc')))}<br/>"
-        f"After: {_esc(fmt_utc(run.get('finished_utc')))}"
-        if is_comp else _esc(fmt_utc(run.get("finished_utc")))
+        f"Before: {_esc(fmt_timestamp(before.get('finished_utc')))}<br/>"
+        f"After: {_esc(fmt_timestamp(run.get('finished_utc')))}<br/>"
+        f"<font color='#4A5568'>({_esc(ts_note)})</font>"
+        if is_comp else
+        f"{_esc(fmt_timestamp(run.get('finished_utc')))}<br/>"
+        f"<font color='#4A5568'>({_esc(ts_note)})</font>"
     )
     priv = "Root (euid=0)" if run.get("execution_euid_is_root") else "Unprivileged (non-root)"
     meta_rows = [
@@ -364,6 +405,8 @@ def _add_cover(story, run: dict, st, width: float, *, comparison=None, before=No
          Paragraph(f"CIS Ubuntu Linux 22.04 LTS Benchmark v{_esc(run.get('benchmark_version'))} "
                    f"({_esc(run.get('profile'))})", st["cell"])],
         [Paragraph("Assessment Date", st["cell_bold"]), Paragraph(date_text, st["cell"])],
+        [Paragraph("Report Generated", st["cell_bold"]),
+         Paragraph(f"{_esc(report_generated_timestamp())} ({_esc(display_timezone_name())})", st["cell"])],
         [Paragraph("Host Pseudonym", st["cell_bold"]), Paragraph(_esc(run.get("host_fingerprint")), st["cell"])],
         [Paragraph("Collection Mode / Privilege", st["cell_bold"]),
          Paragraph(f"{_esc(run.get('collection_mode'))} / {_esc(priv)}", st["cell"])],
@@ -770,7 +813,7 @@ def _add_comparison_section(story, sec_no: int, before: dict, after: dict, compa
         ])
     story.append(_table(
         trans_rows,
-        [width * 0.10, width * 0.28, width * 0.18, width * 0.10, width * 0.10, width * 0.24],
+        [width * 0.11, width * 0.25, width * 0.16, width * 0.12, width * 0.12, width * 0.24],
         repeat_rows=1,
     ))
 

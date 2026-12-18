@@ -2,7 +2,7 @@ import streamlit as st
 
 from components import domain_chart, metrics, rate_label
 from formatting import (DOMAIN_LABELS, TRANSITION_CLASS_LABELS, fmt_pct, fmt_pp,
-                        fmt_utc, status_label, verification_note)
+                        fmt_timestamp, status_label, verification_note)
 
 
 def render_before_after(before, after, comparison, source):
@@ -12,7 +12,12 @@ def render_before_after(before, after, comparison, source):
         else:
             st.info("Comparison unavailable. The pair or the supplied comparison was blocked; see the message above.")
         return
-    st.caption(f"{source}  •  {fmt_utc(before['finished_utc'])} → {fmt_utc(after['finished_utc'])}")
+    ts_kind = (
+        "Synthetic fixture timestamps"
+        if before["data_origin"] != "lab" or after["data_origin"] != "lab"
+        else "Assessment timestamps"
+    )
+    st.caption(f"{source}  •  {ts_kind}: {fmt_timestamp(before['finished_utc'])} → {fmt_timestamp(after['finished_utc'])}")
     if comparison["comparable"] == "partial_with_warning":
         st.warning("Backend reports partial comparability.")
     st.write("Only **FAIL → PASS** confirms remediation. Moving from ERROR or MANUAL to PASS improves visibility or resolves ambiguity. A higher rate alone cannot establish improvement.")

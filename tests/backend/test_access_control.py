@@ -123,3 +123,28 @@ def test_sudo_errors_and_scope(host):
     host.cmd(("visudo", "-c"), "/etc/sudoers: parsed OK\n")
     host.deny("/etc/sudoers.d")
     assert evaluate("ACC-05-SUDO-LOG", host).status == "ERROR"
+
+
+def test_sudoers_skips_directories_and_broken_symlinks(host):
+    sudo_host(host, SUDOERS, **{"10_log": 'Defaults logfile="/var/log/sudo.log"\n'})
+    host.dir("/etc/sudoers.d/backup", 0o750)
+    host.dir("/etc/sudoers.d/backup.d", 0o750)
+    host.link("/etc/sudoers.d/broken", "does_not_exist")
+    assert evaluate("ACC-05-SUDO-LOG", host).status == "PASS"
+
+
+def test_sudoers_unreadable_dropin_errors(host):
+    sudo_host(host, SUDOERS, **{"10_log": 'Defaults logfile="/var/log/sudo.log"\n'})
+    host.deny("/etc/sudoers.d/10_log")
+    assert evaluate("ACC-05-SUDO-LOG", host).status == "ERROR"
+
+
+@pytest.mark.parametrize("sudoers,dropins", [
+    (SUDOERS, {}),
+    (SUDOERS, {"10_log": "Defaults !logfile\n"}),
+    (SUDOERS, {"10_log": 'Defaults:alice logfile="/var/log/alice.log"\n'}),
+])
+def test_sudo_logfile_fail_populates_violations(host, sudoers, dropins):
+    outcome = evaluate("ACC-05-SUDO-LOG", sudo_host(host, sudoers, **dropins))
+    assert outcome.status == "FAIL"
+    assert len(outcome.violations) == 1 and outcome.violations[0] in outcome.reason

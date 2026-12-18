@@ -68,5 +68,32 @@ def test_inert_report_content(demo_before):
 def test_comparison_context(demo_before, demo_after, demo_comparison):
     text = comparison_to_csv(demo_comparison, demo_before, demo_after)
     for part in ("synthetic", "denominator", "Matched pass rate", "Change (pp)", "Applicable",
-                 demo_before["started_utc"], demo_after["finished_utc"], "Visibility gains"):
+                 demo_before["started_utc"], demo_after["finished_utc"], "Visibility gains",
+                 "Report Generated", "Asia/Ho_Chi_Minh"):
         assert part in text
+
+
+def test_exports_preserve_historical_timestamps_and_distinguish_origin(demo_before, demo_after, demo_comparison):
+    demo_before["started_utc"] = "2025-03-14T17:30:00Z"
+    demo_before["finished_utc"] = "2025-03-14T17:45:00Z"
+
+    html_synth = run_to_html(demo_before)
+    assert "2025-03-15 00:30:00 +07 (2025-03-14 17:30:00 UTC)" in html_synth
+    assert "2025-03-15 00:45:00 +07 (2025-03-14 17:45:00 UTC)" in html_synth
+    assert "Synthetic fixture timestamp" in html_synth
+    assert "Report Generated:" in html_synth
+
+    csv_rows = list(csv.DictReader(io.StringIO(run_to_csv(demo_before))))
+    assert csv_rows[0]["started_utc"] == "2025-03-14T17:30:00Z"
+    assert csv_rows[0]["started_local"] == "2025-03-15 00:30:00 +07"
+    assert csv_rows[0]["finished_local"] == "2025-03-15 00:45:00 +07"
+    assert csv_rows[0]["display_timezone"] == "Asia/Ho_Chi_Minh"
+    assert "+07" in csv_rows[0]["report_generated"]
+
+    comp_csv = comparison_to_csv(demo_comparison, demo_before, demo_after)
+    assert "2025-03-15 00:30:00 +07" in comp_csv
+    assert "Report Generated" in comp_csv
+
+    demo_before["data_origin"] = "lab"
+    html_lab = run_to_html(demo_before)
+    assert "Lab assessment timestamp" in html_lab

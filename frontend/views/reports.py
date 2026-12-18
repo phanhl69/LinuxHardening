@@ -1,13 +1,25 @@
 import streamlit as st
 
-from formatting import CIS_URL, TENABLE_URL, STATUS_EXPLANATIONS, status_label, verification_note
+from formatting import (
+    CIS_URL,
+    STATUS_EXPLANATIONS,
+    TENABLE_URL,
+    display_timezone_name,
+    fmt_timestamp,
+    status_label,
+    verification_note,
+)
 from pdf_report import comparison_to_pdf, run_to_pdf
 from report_export import comparison_to_csv, run_to_csv, run_to_html
 
 
 def render_reports(run, raw, before, after, comparison, rules=None):
     stem = f"clsa_{run['data_origin']}_{run['run_id'][:8]}"
-    st.caption("Download the validated original or a summary of the selected run.")
+    ts_kind = "Synthetic fixture" if run["data_origin"] != "lab" else "Lab assessment"
+    st.caption(
+        f"Download the validated original or a summary of the selected run "
+        f"({ts_kind}: {fmt_timestamp(run['finished_utc'])} • Display TZ: {display_timezone_name()})."
+    )
     with st.container(horizontal=True):
         for label, content, filename, mime in (
             ("Original JSON", raw, f"{stem}.json", "application/json"),

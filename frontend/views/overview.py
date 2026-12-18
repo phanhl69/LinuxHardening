@@ -1,7 +1,7 @@
 import streamlit as st
 
 from components import distribution, domain_chart, domain_table, metrics
-from formatting import fmt_pct, fmt_utc, verification_note
+from formatting import display_timezone_name, fmt_pct, fmt_timestamp, verification_note
 
 
 def render_overview(run):
@@ -36,7 +36,9 @@ def render_overview(run):
     st.caption(verification_note(run))
     st.caption("Selected controls only. These results cannot establish full CIS compliance or measure overall risk.")
     with st.expander("Run details"):
-        st.text(f"Run     {run['run_id']}\nStart   {fmt_utc(run['started_utc'])}\n"
-                f"End     {fmt_utc(run['finished_utc'])}\nSystem  {run['environment_type']} / "
+        ts_kind = "Synthetic fixture" if run["data_origin"] != "lab" else "Lab assessment"
+        st.text(f"Run     {run['run_id']}\nStart   {fmt_timestamp(run['started_utc'])} ({ts_kind})\n"
+                f"End     {fmt_timestamp(run['finished_utc'])} ({ts_kind})\n"
+                f"TZ      {display_timezone_name()}\nSystem  {run['environment_type']} / "
                 f"{run['init_system']} / {run['kernel_release']}\nTool    {run['tool_version']}\n"
                 f"Rules   {run['rule_set_hash']}\nOrigin  {run['data_origin']}")

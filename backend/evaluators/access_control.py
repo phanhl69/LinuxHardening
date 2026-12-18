@@ -145,7 +145,7 @@ def sudo_logfile(ctx):
     else:
         reason = "No Defaults logfile directive is active in sudoers or its included drop-ins."
     return Outcome(FAIL, reason + " Valid syntax alone is not compliance.", saved=saved,
-                   supplemental=supplemental)
+                   violations=[reason], supplemental=supplemental)
 
 
 CHECKS = {

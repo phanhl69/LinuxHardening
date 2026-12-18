@@ -9,7 +9,7 @@ from data_loader import (CATALOG, DEMO, MAX_UPLOAD_BYTES, ROOT, ValidationError,
 
 sys.path.append(str(ROOT))
 from backend.compare import compare_runs  # noqa: E402  shared pure comparator
-from formatting import fmt_utc
+from formatting import fmt_timestamp
 from views import render_before_after, render_overview, render_reports, render_results
 
 st.set_page_config(page_title="CLSA · Linux Security Auditor", page_icon=":material/shield:", layout="wide")
@@ -116,7 +116,8 @@ def main():
         st.badge("LAB / IMPORTED", icon=":material/description:", color="blue")
     st.subheader(page, anchor=False)
     if page != COMPARE:
-        st.text(f"{active}   /   {run['host_fingerprint']}   •   {fmt_utc(run['finished_utc'])}   •   {run['os_release']}")
+        ts_kind = "Synthetic fixture timestamp" if run["data_origin"] != "lab" else "Assessment timestamp"
+        st.text(f"{active}   /   {run['host_fingerprint']}   •   {ts_kind}: {fmt_timestamp(run['finished_utc'])}   •   {run['os_release']}")
     if not pinned.published or not pinned.digest:
         st.sidebar.caption("Provisional catalog • Backend rule-set digest unavailable.")
         if "lab" in origins:

@@ -125,7 +125,7 @@ def test_long_evidence_and_xml_characters_do_not_break_layout(demo_after, tmp_pa
     text = _extract_text(pdf, tmp_path, "long.pdf")
     assert "A" * 40 in text
     assert "<tag>" in text
-    assert "Partial scan" in text
+    assert "Partial scan" in " ".join(text.split())
 
 
 def test_missing_optional_fields_handled_gracefully(demo_before, tmp_path):
@@ -161,3 +161,56 @@ def test_invalid_comparison_data_rejected(demo_before, demo_after, demo_comparis
 def test_non_dict_comparison_rejected(demo_before, demo_after):
     with pytest.raises(ValidationError):
         comparison_to_pdf(demo_before, demo_after, "not-a-dict")
+
+
+def test_pdf_timezone_historical_preservation_and_origin_labels(demo_before, tmp_path):
+    historical = deepcopy(demo_before)
+    historical["started_utc"] = "2025-03-14T17:00:00Z"
+    historical["finished_utc"] = "2025-03-14T17:15:00Z"
+    for row in historical["results"]:
+        for bucket in ("saved_evidence", "runtime_evidence"):
+            for item in row[bucket]:
+                item["collected_utc"] = "2025-03-14T17:10:00Z"
+
+    synth_text = _extract_text(run_to_pdf(historical, catalog().rules), tmp_path, "hist_synth.pdf")
+    assert "2025-03-15 00:15:00 +07 (2025-03-14 17:15:00 UTC)" in synth_text
+    assert "Synthetic fixture timestamp" in synth_text
+    assert "Report Generated" in synth_text
+    assert "Asia/Ho_Chi_Minh" in synth_text
+    assert "2025-03-15 00:10:00 +07 (2025-03-14 17:10:00 UTC)" in synth_text
+
+    historical["data_origin"] = "lab"
+    lab_text = _extract_text(run_to_pdf(historical, catalog().rules), tmp_path, "hist_lab.pdf")
+    assert "Lab assessment timestamp" in lab_text
+    assert "Synthetic fixture timestamp" not in lab_text
+
+
+def test_pdf_unicode_vietnamese_rendering(demo_before, tmp_path):
+    run = deepcopy(demo_before)
+    target = next(r for r in run["results"] if r["status"] == "FAIL")
+    note = "Đánh giá bảo mật hệ thống Linux — Hồ Chí Minh (UTC+7)"
+    target["reason"] = note
+    text = _extract_text(run_to_pdf(run, catalog().rules), tmp_path, "unicode.pdf")
+    assert "Đánh giá bảo mật hệ thống Linux" in text
+    assert "Hồ Chí Minh" in text
+
+
+def test_all_fail_pdf_report(demo_before, tmp_path):
+    run = deepcopy(demo_before)
+    for row in run["results"]:
+        row.update(
+            status="FAIL",
+            na_reason=None,
+            error_detail=None,
+            partial_scan=False,
+            reason="Control requirement not met in synthetic all-FAIL test.",
+            confirmed_violations=[f"{row['check_id']} failed requirement"],
+        )
+    run = revalidate_summary(run)
+    pdf = run_to_pdf(run, catalog().rules)
+    assert pdf.startswith(b"%PDF-1.")
+    text = _extract_text(pdf, tmp_path, "all_fail.pdf")
+    assert "0.0%" in text
+    assert "100.0%" in text
+    assert "Details for all 20 failed or unresolved check(s)" in text
+    assert "0 PASS, 20 FAIL" in text or "20 failed" in text

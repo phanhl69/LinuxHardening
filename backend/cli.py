@@ -87,6 +87,7 @@ def cmd_compare(args):
 def cmd_demo(args):
     catalog = _catalog()
     folder = Path(args.output_dir)
+    folder.mkdir(parents=True, exist_ok=True)
     before, after, comparison = build(catalog)
     for name, doc in (("before", before), ("after", after)):
         validate_run(doc, catalog)

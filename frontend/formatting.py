@@ -1,7 +1,12 @@
 """Pure display-formatting helpers (no Streamlit imports, fully testable)."""
+from datetime import datetime, timedelta, timezone
 from html import escape
+import os
 from math import isfinite
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh"
 
 CIS_URL = "https://www.cisecurity.org/benchmark/ubuntu_linux"
 TENABLE_URL = "https://www.tenable.com/audits/CIS_Ubuntu_Linux_22.04_LTS_v3.0.0_L1_Server"
@@ -78,11 +83,81 @@ def fmt_pp(value: Any) -> str:
     return f"{sign}{number:.1f} pp"
 
 
+def resolve_timezone(tz_name: str | None = None) -> ZoneInfo:
+    """Resolve explicit or configured CLSA_TIMEZONE, falling back to Asia/Ho_Chi_Minh."""
+    candidate = (tz_name or os.environ.get("CLSA_TIMEZONE", "")).strip() or DEFAULT_TIMEZONE
+    try:
+        return ZoneInfo(candidate)
+    except (ZoneInfoNotFoundError, ValueError, KeyError):
+        return ZoneInfo(DEFAULT_TIMEZONE)
+
+
+def display_timezone_name(tz_name: str | None = None) -> str:
+    """Canonical IANA name for the active display timezone."""
+    return resolve_timezone(tz_name).key
+
+
+def _parse_utc(ts: Any) -> datetime | None:
+    if not isinstance(ts, str):
+        return None
+    text = ts.strip()
+    if not text or ":" not in text:
+        return None
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _tz_label(local_dt: datetime) -> str:
+    name = local_dt.tzname()
+    if name:
+        return name
+    offset = local_dt.utcoffset() or timedelta(0)
+    total_minutes = int(offset.total_seconds() // 60)
+    if total_minutes == 0:
+        return "UTC"
+    sign = "+" if total_minutes >= 0 else "-"
+    hours, mins = divmod(abs(total_minutes), 60)
+    return f"{sign}{hours:02d}:{mins:02d}"
+
+
 def fmt_utc(ts: Any) -> str:
     """Human-readable UTC timestamp, safe for missing values."""
     if not isinstance(ts, str) or not ts:
         return "unavailable"
     return ts.replace("T", " ").removesuffix("+00:00").rstrip("Z") + " UTC"
+
+
+def fmt_local(ts: Any, tz_name: str | None = None) -> str:
+    """Convert an ISO-8601 UTC timestamp to the configured local timezone (default UTC+7)."""
+    utc_dt = _parse_utc(ts)
+    if utc_dt is None:
+        return "unavailable"
+    local_dt = utc_dt.astimezone(resolve_timezone(tz_name))
+    return f"{local_dt:%Y-%m-%d %H:%M:%S} {_tz_label(local_dt)}"
+
+
+def fmt_timestamp(ts: Any, tz_name: str | None = None) -> str:
+    """Format timestamp in local timezone alongside UTC (e.g., across midnight rollover)."""
+    utc_dt = _parse_utc(ts)
+    if utc_dt is None:
+        return "unavailable"
+    local_dt = utc_dt.astimezone(resolve_timezone(tz_name))
+    local_str = f"{local_dt:%Y-%m-%d %H:%M:%S} {_tz_label(local_dt)}"
+    utc_str = f"{utc_dt:%Y-%m-%d %H:%M:%S} UTC"
+    if local_dt.utcoffset() == timedelta(0) and (local_dt.tzname() or "").upper() == "UTC":
+        return utc_str
+    return f"{local_str} ({utc_str})"
+
+
+def report_generated_timestamp(tz_name: str | None = None) -> str:
+    """Current wall-clock report generation timestamp in local timezone + UTC."""
+    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return fmt_timestamp(now_utc, tz_name=tz_name)
 
 
 def safe_text(value: Any) -> str:
@@ -97,9 +172,9 @@ def status_label(status: Any) -> str:
     return f"{icon} {s}"
 
 
-def evidence_line(ev: dict) -> str:
+def evidence_line(ev: dict, tz_name: str | None = None) -> str:
     """Plain text only. Use st.text to prevent Markdown interpretation."""
-    return f"{ev['source']}   ·   {ev['value']}   ·   {fmt_utc(ev['collected_utc'])}"
+    return f"{ev['source']}   ·   {ev['value']}   ·   {fmt_timestamp(ev['collected_utc'], tz_name=tz_name)}"
 
 
 def verification_note(run):

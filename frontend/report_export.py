@@ -11,13 +11,16 @@ from typing import Any
 from comparison import denominators, verify_comparison
 from formatting import (
     CIS_URL,
-    TENABLE_URL,
     DOMAIN_LABELS,
     STATUS_COLORS,
     STATUS_EXPLANATIONS,
     STATUS_ORDER,
+    TENABLE_URL,
+    display_timezone_name,
+    fmt_local,
     fmt_pct,
-    fmt_utc,
+    fmt_timestamp,
+    report_generated_timestamp,
     safe_text,
     verification_note,
 )
@@ -29,6 +32,7 @@ CSV_COLUMNS = [
     "supplemental_findings", "source_refs", "run_id", "data_origin", "host_fingerprint",
     "started_utc", "finished_utc", "benchmark_id", "benchmark_version", "profile",
     "tool_version", "rule_set_hash", "execution_euid_is_root", "scope",
+    "started_local", "finished_local", "display_timezone", "report_generated",
 ]
 
 
@@ -44,6 +48,10 @@ def run_to_csv(run: dict) -> str:
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(CSV_COLUMNS)
+    generated = report_generated_timestamp()
+    tz_name = display_timezone_name()
+    started_local = fmt_local(run.get("started_utc"))
+    finished_local = fmt_local(run.get("finished_utc"))
     for result in run["results"]:
         # Only columns in the explicit export list leave this function.
         row = {
@@ -51,6 +59,10 @@ def run_to_csv(run: dict) -> str:
             "scope": "Selected controls only. Supplemental findings are non-scored.",
             "domain": DOMAIN_LABELS[result["domain"]],
             "partial_scan": "yes" if result["partial_scan"] else "no",
+            "started_local": started_local,
+            "finished_local": finished_local,
+            "display_timezone": tz_name,
+            "report_generated": generated,
         }
         for key in ("confirmed_violations", "supplemental_findings", "source_refs"):
             row[key] = " | ".join(result[key])
@@ -108,6 +120,9 @@ def run_to_html(run: dict) -> str:
         + safe_text(verification_note(run)) + "</p>"
     )
     binary, total, applicable = denominators(s)
+    ts_kind = "Synthetic fixture timestamp" if run["data_origin"] != "lab" else "Lab assessment timestamp"
+    generated = report_generated_timestamp()
+    tz_name = display_timezone_name()
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -124,9 +139,10 @@ th{{background:#f2f2f2}} .na,.err,.supp{{font-size:0.8em;color:#555;margin-top:4
 </style></head><body>
 <h1>CIS Linux Security Auditor (CLSA) &mdash; Assessment Report {demo_badge}</h1>
 <div class="meta">
-<b>Tool:</b> {safe_text(run['tool_version'])} &nbsp; <b>Started:</b> {safe_text(fmt_utc(run['started_utc']))}<br>
+<b>Tool:</b> {safe_text(run['tool_version'])} &nbsp; <b>Started:</b> {safe_text(fmt_timestamp(run['started_utc']))} ({safe_text(ts_kind)})<br>
 <b>Rule set:</b> {safe_text(run['rule_set_hash'])}<br>
-<b>Run:</b> {safe_text(run['run_id'])} &nbsp; <b>Finished:</b> {safe_text(fmt_utc(run['finished_utc']))}<br>
+<b>Run:</b> {safe_text(run['run_id'])} &nbsp; <b>Finished:</b> {safe_text(fmt_timestamp(run['finished_utc']))} ({safe_text(ts_kind)})<br>
+<b>Report Generated:</b> {safe_text(generated)} &nbsp; <b>Display Timezone:</b> {safe_text(tz_name)}<br>
 <b>Benchmark:</b> {safe_text(run['benchmark_id'])} v{safe_text(run['benchmark_version'])}
  &nbsp; <b>Profile:</b> {safe_text(run['profile'])}<br>
 <b>Host:</b> {safe_text(run['host_fingerprint'])} &nbsp;
@@ -165,14 +181,17 @@ def comparison_to_csv(comparison, before, after):
         writer.writerow([csv_safe(v) for v in values])
 
     row("CLSA comparison", before["data_origin"], "comparable", comparison["comparable"])
+    row("Report Generated", report_generated_timestamp(), "Timezone", display_timezone_name())
     row("Scope", "Selected controls only. Only FAIL to PASS confirms remediation. Visibility gains reflect evidence or review.")
     row("Host", before["host_fingerprint"], before["benchmark_id"], before["benchmark_version"],
         before["profile"], before["rule_set_hash"])
     for warning in warnings:
         row("Warning", warning)
-    row("Run", "ID", "Start UTC", "Finish UTC", "Binary", "Total", "Applicable", "Root", "Tool", "Verification")
+    row("Run", "ID", "Start UTC", "Finish UTC", "Start Local", "Finish Local", "Origin",
+        "Binary", "Total", "Applicable", "Root", "Tool", "Verification")
     for phase, run in (("Before", before), ("After", after)):
         row(phase, run["run_id"], run["started_utc"], run["finished_utc"],
+            fmt_local(run["started_utc"]), fmt_local(run["finished_utc"]), run["data_origin"],
             *denominators(run["scoring_summary"]), run["execution_euid_is_root"], run["tool_version"],
             verification_note(run))
     row("Metric", "Before %", "After %", "Change (pp)")

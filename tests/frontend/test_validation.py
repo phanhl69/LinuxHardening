@@ -75,6 +75,47 @@ def test_no_binary_results(demo_before, scenario):
     assert summary["applicable_coverage"] == (None if scenario == "all_na" else 0)
 
 
+def test_all_fail_snapshot_validates(demo_before):
+    for r in demo_before["results"]:
+        r.update(
+            status="FAIL",
+            na_reason=None,
+            error_detail=None,
+            partial_scan=False,
+            reason="All checks failed in synthetic scenario.",
+            confirmed_violations=[f"{r['check_id']} violation"],
+        )
+    summary = validate_snapshot(revalidate_summary(demo_before))["scoring_summary"]
+    assert summary["counts"]["FAIL"] == 20
+    assert summary["pass_rate"] == 0
+    assert summary["binary_coverage"] == 100
+    assert summary["applicable_coverage"] == 100
+
+
+def test_backend_redaction_compatible_with_frontend_validation(demo_before):
+    import sys
+    if str(data_loader.ROOT) not in sys.path:
+        sys.path.append(str(data_loader.ROOT))
+    from backend.redaction import REDACTED, clean_result
+
+    row = demo_before["results"][0]
+    row["reason"] = "token=secretvalue123"
+    row["confirmed_violations"] = ["192.0.2.44", "admin@example.invalid", "/home/alice/secret"]
+    row["supplemental_findings"] = ["-----BEGIN RSA PRIVATE KEY-----", "/var/log/auth.log\nline2"]
+    row["runtime_evidence"] = [{
+        "source": "/root/.ssh/id_rsa",
+        "value": "password=hunter2",
+        "collected_utc": demo_before["finished_utc"],
+    }]
+    cleaned = clean_result(row)
+    assert cleaned["reason"] == REDACTED
+    assert cleaned["confirmed_violations"] == [REDACTED, REDACTED, REDACTED]
+    assert cleaned["supplemental_findings"] == [REDACTED, REDACTED]
+    assert cleaned["runtime_evidence"][0]["source"] == REDACTED
+    assert cleaned["runtime_evidence"][0]["value"] == REDACTED
+    assert validate_snapshot(revalidate_summary(demo_before)) is demo_before
+
+
 def test_same_pass_rate_different_coverage(demo_before):
     """Same pass rate, different denominators -> different coverage (coverage matters)."""
     first, second = demo_before, deepcopy(demo_before)

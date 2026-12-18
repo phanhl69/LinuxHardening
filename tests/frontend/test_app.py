@@ -140,3 +140,43 @@ def test_comparison_pdf_download_registered(monkeypatch):
     assert downloads["Export PDF Report"][1].startswith(b"%PDF-1.")
     assert downloads["Export Before/After PDF"][0] == "CLSA_Before_After_Report.pdf"
     assert downloads["Export Before/After PDF"][1].startswith(b"%PDF-1.")
+
+
+def test_all_fail_overview_and_reports(demo_before):
+    import json
+    from helpers import revalidate_summary
+    for row in demo_before["results"]:
+        row.update(
+            status="FAIL",
+            na_reason=None,
+            error_detail=None,
+            partial_scan=False,
+            reason="Failed in all-FAIL dashboard test.",
+            confirmed_violations=[f"{row['check_id']} violation"],
+        )
+    app = start()
+    app.radio(key="mode").set_value("Import JSON").run()
+    upload(app, "Before", json.dumps(revalidate_summary(demo_before)).encode())
+    assert [card.value for card in app.metric] == ["20", "0.0%", "100.0%", "100.0%"]
+    navigate(app, "Assessment Results")
+    assert len(app.dataframe[0].value) == 20
+    navigate(app, "Reports & Methodology")
+    assert len(app.get("download_button")) == 4
+
+
+def test_dashboard_preserves_historical_timestamp_in_local_timezone(demo_before):
+    import json
+    from helpers import revalidate_summary
+    demo_before["started_utc"] = "2025-03-14T17:00:00Z"
+    demo_before["finished_utc"] = "2025-03-14T17:15:00Z"
+    for row in demo_before["results"]:
+        for bucket in ("saved_evidence", "runtime_evidence"):
+            for item in row[bucket]:
+                item["collected_utc"] = "2025-03-14T17:10:00Z"
+    app = start()
+    app.radio(key="mode").set_value("Import JSON").run()
+    upload(app, "Before", json.dumps(revalidate_summary(demo_before)).encode())
+    texts = "\n".join(t.value for t in app.text)
+    assert "2025-03-15 00:15:00 +07 (2025-03-14 17:15:00 UTC)" in texts
+    assert "2025-03-15 00:00:00 +07 (2025-03-14 17:00:00 UTC)" in texts
+    assert "Synthetic fixture" in texts

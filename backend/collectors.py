@@ -344,6 +344,15 @@ def sudoers(host):
                 if include.group(1):
                     for name in _listdir_optional(host, target, "a sudoers include directory"):
                         child = posixpath.join(target, name)
+                        try:
+                            if host.stat(child).kind != "file":
+                                continue
+                        except FileNotFoundError:
+                            continue
+                        except PermissionError:
+                            raise CollectionError("Permission denied reading sudoers.") from None
+                        except OSError:
+                            raise CollectionError("sudoers could not be read.") from None
                         if "." in name or name.endswith("~"):
                             text_ignored = _read_optional(host, child, "an ignored sudoers drop-in") or ""
                             if "logfile" in text_ignored:

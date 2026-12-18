@@ -124,6 +124,26 @@ def test_logfile_violations_do_not_expose_account_or_group_names(host):
     assert "regular account" in joined and "non-system group" in joined
 
 
+def test_readme_symlink_exemption_is_root_only(host):
+    assert evaluate("LOG-03-LOG-PERM", host).status == "PASS"
+    host.file("/opt/x.log", mode=0o640)
+    host.link("/var/log/sub/README", "../../../opt/x.log")
+    outcome = evaluate("LOG-03-LOG-PERM", host)
+    assert outcome.status == "MANUAL" and "sub/README" in outcome.reason
+
+
+def test_logfile_label_masks_identifier_segments_only(host):
+    for path in ("/var/log/user=alice.log", "/var/log/sub/uid_1000.log",
+                 "/var/log/login-bob.log", "/var/log/user.log", "/var/log/custom_app.log"):
+        host.file(path, mode=0o666, uid=0, gid=4)
+    outcome = evaluate("LOG-03-LOG-PERM", host)
+    assert outcome.status == "FAIL"
+    joined = " ".join(outcome.violations)
+    assert "alice" not in joined and "1000" not in joined and "bob" not in joined
+    assert "[redacted-id]:" in joined and "sub/[redacted-id]:" in joined
+    assert "user.log:" in joined and "custom_app.log:" in joined
+
+
 def aide_cron(host, line, cron_state="active"):
     host.cmd(TIMERS, "apt-daily.timer enabled enabled\n")
     host.file("/etc/cron.d/aide", line)

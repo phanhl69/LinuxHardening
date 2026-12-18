@@ -2,7 +2,7 @@
 
 A course project that performs local, read-only security configuration assessments on an explicitly authorized Ubuntu Server 22.04 LTS lab VM. CLSA evaluates 20 selected checks from the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, Level 1 Server profile, explains noncompliant configurations, suggests remediation concepts, and compares results before and after manual hardening.
 
-> **Scope:** This is an educational assessment of a selected subset of checks, not a full CIS compliance audit. Rule IDs and titles were cross-checked against the Tenable listing; official CIS PDF verification and real Ubuntu lab validation are pending. The application never automatically applies remediation or launches attacks.
+> **Scope:** This is an educational assessment of a selected subset of 20 checks, not a full CIS compliance audit. Rule IDs and titles were cross-checked against the Tenable listing; real-system execution has been demonstrated on an authorized Ubuntu Server 22.04.5 LTS lab VM (`lab-vm-01`), while official CIS v3.0.0 PDF verification and independent manual OS cross-checking remain pending. The application never automatically applies remediation or launches attacks.
 
 ## Features
 
@@ -47,6 +47,8 @@ See [the rule catalog](rules/cis_ubuntu_22_04_v3_l1_server.json) for exact IDs a
 
 ```text
 LinuxHardening/
+├── .github/workflows/
+│   └── ci.yml              # Automated CI running catalog check and full pytest suite
 ├── backend/                # CLI, evidence collection, evaluation, scoring, comparison
 │   └── evaluators/         # Four domain modules
 ├── frontend/               # Local Streamlit dashboard and report exports
@@ -60,13 +62,14 @@ LinuxHardening/
 ├── tests/
 │   ├── backend/            # Offline evaluator, contract and CLI tests
 │   └── frontend/           # Dashboard, validation, export and integration tests
-├── docs/                   # Design decisions and pending verification
+├── docs/                   # Design decisions and verification records
+├── pytest.ini              # Configures bare pytest to run all backend + frontend tests
 └── README.md
 ```
 
 ## Quick start — synthetic demo
 
-Requirements: Git and Python 3.11+ for the dashboard. Python 3.12 was used for the offline review, and the current environment runs Python 3.14. The backend itself needs only Python 3.10+ and the standard library.
+Requirements: Git and Python 3.11+ for the dashboard. Python 3.12 was used for the offline review and CI, and the local environment runs Python 3.14. The backend itself needs only Python 3.10+ and the standard library. Running the full test suite also requires Poppler CLI utilities (`poppler-utils`, providing `pdftotext` and `pdfinfo`) for PDF report verification tests.
 
 ```bash
 git clone https://github.com/phanhl69/LinuxHardening.git
@@ -153,6 +156,24 @@ flowchart TD
 
 Transfer only reviewed JSON files to a trusted viewer machine. Start Streamlit as described above. Select **Import JSON**, upload `baseline.json` into Before and `after.json` into After. `comparison.json` is optional because the integrated viewer can invoke the shared comparator. Check the results and coverage warnings, then download the appropriate reports.
 
+### 6. Verified lab experiment summary (`lab-vm-01`)
+
+An authorized read-only baseline, manual hardening, reassessment, and comparison workflow has been executed on an **Ubuntu Server 22.04.5 LTS** lab VM (`clsa-ubuntu-2204`, pseudonym `lab-vm-01`, kernel `5.15.0-208-generic`). Private lab JSONs are kept outside Git under `~/clsa-results/`.
+
+| Metric (`lab-vm-01`) | Baseline | After manual hardening |
+| --- | ---: | ---: |
+| PASS | 5 | 19 |
+| FAIL | 10 | 1 |
+| ERROR | 0 | 0 |
+| MANUAL | 5 | 0 |
+| N/A | 0 | 0 |
+| Pass rate | 33.3% | 95.0% |
+| Binary coverage | 75.0% | 100.0% |
+
+- **Matched-set comparison (`partial_with_warning`):** Across the 15 checks with binary outcomes in both runs, the pass rate improved from `33.3%` to `93.3%` (`+60.0 pp`), with `remediated=9`, `visibility_gain=5`, `unchanged=6`, and `regression=0`.
+- **Remaining failed control:** `LOG-03-LOG-PERM` (`6.1.3.1`), where `2 of 48` log files (`apt/eipp.log.xz` and `apt/history.log`) remained at mode `0644` after installing `aide` via `apt` following earlier permission tightening.
+- **Limitations:** Covers only the 20-check `L1_Server` subset; all 20 rules remain `tenable_v3.0.0_verified_pdf_pending` (`FSK-01..05` `TBD_PDF_Check`) pending inspection of the licensed CIS v3.0.0 PDF. See [verification checklist](docs/verification.md) for the full sanitized record.
+
 ## Interpretation
 
 - `PASS`: Evidence meets the evaluator's expected condition.
@@ -171,22 +192,30 @@ Before/After comparison verifies compatible benchmark, profile, rule-set hash, l
 
 ## Testing
 
-From the repository root, in the activated dashboard environment:
+From the repository root, in the activated dashboard environment (with `poppler-utils` installed on the system so `pdftotext` and `pdfinfo` are available for PDF export tests):
 
 ```bash
+# Ubuntu / Debian system dependency for PDF report tests
+sudo apt-get install -y poppler-utils
+
+# Run the entire suite (pytest.ini discovers tests/backend and tests/frontend)
+python -m pytest -q
+
+# Or run suites individually
 python -m pytest -q tests/backend
 python -m pytest -q tests/frontend
-python -m pytest -q tests
 ```
 
-The backend tests use fake hosts; they do not change the real machine. The frontend tests exercise upload validation, dashboard views, exports, and backend-generated snapshots. To regenerate synthetic samples in a new directory:
+The backend tests use fake hosts; they do not change the real machine. The frontend tests exercise upload validation, dashboard views, exports, A4 PDF generation, and backend-generated snapshots. GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `python -m backend.cli catalog` and `python -m pytest -q tests` on `ubuntu-latest` (Python 3.12 with `poppler-utils`) on every push and pull request.
+
+To regenerate synthetic samples in a new directory:
 
 ```bash
 mkdir -p /tmp/clsa-demo
 python -m backend.cli demo --output-dir /tmp/clsa-demo
 ```
 
-Verification on 19 December 2026: **401 tests passed** (262 backend and 139 frontend/integration). Sample synthetic PDF reports are available under `fixtures/samples/`. Passing tests do not establish real-world CIS compliance. See also [verification checklist](docs/verification.md).
+Sample synthetic PDF reports are available under `fixtures/samples/`. Passing offline tests does not establish real-world CIS compliance. See [verification checklist](docs/verification.md) for test scope, real-system lab observations, and pending official CIS PDF verification items.
 
 ## Project completion checklist
 
@@ -195,10 +224,10 @@ Verification on 19 December 2026: **401 tests passed** (262 backend and 139 fron
 - [x] Run offline tests against the integrated branch.
 - [x] Address review findings, add regression tests and add `.gitignore` for local virtual environments, caches and generated lab data.
 - [x] Review and merge the integration PR into `main`.
-- [ ] Add CI to run the full suite.
+- [x] Add CI (`.github/workflows/ci.yml`) and `pytest.ini` to run the full suite (`tests/backend` + `tests/frontend`).
+- [x] Execute the baseline / manual hardening / reassessment / comparison workflow on the authorized Ubuntu 22.04.5 LTS lab VM (`lab-vm-01`) and document sanitized findings.
 - [ ] Cross-check all selected rules against the official CIS v3.0.0 PDF.
-- [ ] Execute the complete baseline / hardening / reassessment workflow on the authorized Ubuntu 22.04 lab VM.
-- [ ] Validate networking, access control, filesystem/kernel, and logging results against manual observations; record reviewed evidence and final report.
+- [ ] Validate networking, access control, filesystem/kernel, and logging results against independent manual OS observations; record reviewed evidence and final report.
 
 ## References
 

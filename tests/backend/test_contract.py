@@ -1,5 +1,6 @@
 """Catalog, snapshot, schema, redaction, allowlist and CLI behaviour."""
 import copy
+import importlib
 import json
 import subprocess
 
@@ -8,7 +9,8 @@ from backend import catalog as catalog_module
 from backend import cli, host as host_module
 from backend.demo import baseline_host, build, hardened_host, ubuntu_host
 from backend.engine import PreflightError, run_audit
-from backend.redaction import REDACTED, clean_text
+from backend.redaction import MAX_TEXT, REDACTED, clean_result, clean_text, clean_value
+from backend.scoring import summarize
 from backend.snapshot import SnapshotError, validate_run, write_json
 from support import ROOT
 
@@ -129,14 +131,65 @@ def test_snapshot_rejections(catalog, tamper, message):
 
 @pytest.mark.parametrize("value", [
     "$6$saltsalt$inerthashplaceholder", "$y$j9T$inert$placeholder", "-----BEGIN OPENSSH PRIVATE KEY-----",
-    "token=inert-placeholder", "192.0.2.15", "admin@example.invalid", "/home/labuser/notes", "line\nbreak",
+    "-----BEGIN CERTIFICATE-----", "ssh-rsa AAAAB3Nza", "sshd[123]: auth failure", "Jan  1 12:00:00 host msg",
+    "token=inert-placeholder", "Bearer secret-token", "ghp_1234567890abcdef", "sk-proj-1234567890abcdef",
+    "AKIA1234567890ABCDEF", "eyJhbGciOiJIUzI1NiJ9.abcdef",
+    "user=alice", "username: bob", "login=root", "uid=1000", "email: x", "client_secret=abc", "access_key=abc",
+    "192.0.2.15", "admin@example.invalid", "/home/labuser/notes", "/root/key", "/var/log/syslog",
+    "/tmp/secret", "/etc/sudoers", "/opt/custom", "line\nbreak", "bidi\u202eevil", "bidi\u2066ctrl", "ctrl\x85x",
+    "<script>alert(1)", "javascript:alert(1)", "data:text/plain,x", "[click](https://example.invalid)",
+    "../etc/shadow", "C:\\temp\\secret",
 ])
 def test_redaction_gate(value):
     assert clean_text(f"value {value}") == REDACTED
 
 
 def test_redaction_keeps_safe_text():
-    assert clean_text("mode 0640 owner root") == "mode 0640 owner root"
+    for safe in (
+        "mode 0640 owner root",
+        "/etc/passwd is a regular file",
+        "/etc/group is a regular file",
+        "/etc/shadow is a regular file",
+        "/etc/gshadow is a regular file",
+        "/tmp is not a separate mount",
+        "var/log regular files checked (metadata only)",
+        "22/tcp ALLOW IN",
+        "stat /etc/passwd owner uid",
+    ):
+        assert clean_text(safe) == safe
+
+
+def test_redaction_checks_before_truncating_and_redacts_hex_values():
+    assert clean_text("x" * 2044 + " token=secret") == REDACTED
+    assert clean_text("x" * 2048 + " AKIA1234567890ABCDEF") == REDACTED
+    assert len(clean_text("x" * 2100)) == MAX_TEXT
+    assert clean_value("a" * 32) == REDACTED
+    assert clean_value("0123456789abcdef" * 3) == REDACTED
+    assert clean_value(42) == 42
+    assert clean_value(True) is True
+    assert clean_value("22/tcp") == "22/tcp"
+
+
+def test_backend_redaction_satisfies_frontend_loader(catalog, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "frontend"))
+    data_loader = importlib.import_module("data_loader")
+    samples = [
+        "Bearer abcdef123", "user=alice", "login: bob", "uid=1000", "ghp_1234567890abcdef",
+        "AKIA1234567890ABCDEF", "eyJhbGciOiJIUzI1NiJ9.abcdef", "<img src=x>", "javascript:x",
+        "[a](b)", "../etc/shadow", "a\\b", "\u202ebidi", "/etc/sudoers", "/tmp/file",
+        "x" * 2045 + " uid=0",
+    ]
+    for sample in samples:
+        assert not data_loader.UNSAFE.search(clean_text(sample))
+    doc = copy.deepcopy(build(catalog)[0])
+    row = doc["results"][0]
+    row["reason"] = "x" * 2045 + " Bearer secret"
+    row["confirmed_violations"] = ["user=alice", "../etc/shadow", "a\\b", "\u202ebidi"]
+    row["supplemental_findings"] = ["ghp_1234567890abcdef", "<script>", "uid=1000"]
+    row["saved_evidence"] = [{"source": "/opt/custom", "value": "deadbeef" * 4, "collected_utc": doc["started_utc"]}]
+    clean_result(row)
+    doc["scoring_summary"] = summarize(doc["results"])
+    data_loader.validate_snapshot(doc)
 
 
 def test_snapshot_never_contains_account_names_or_hashes(catalog):
@@ -223,7 +276,13 @@ def test_write_missing_directory_fails_cleanly(tmp_path):
     fixtures = ROOT / "fixtures"
     assert cli.main(["compare", "--before", str(fixtures / "demo_before.json"), "--after",
                      str(fixtures / "demo_after.json"), "--output", str(missing)]) == cli.INVALID
-    assert cli.main(["demo", "--output-dir", str(tmp_path / "missing")]) == cli.INVALID
+
+
+def test_cli_demo_creates_missing_output_dir(tmp_path):
+    target = tmp_path / "nested" / "demo"
+    assert cli.main(["demo", "--output-dir", str(target)]) == cli.OK
+    for name in ("demo_before.json", "demo_after.json", "demo_comparison.json"):
+        assert (target / name).is_file()
 
 
 def test_cli_catalog(capsys):

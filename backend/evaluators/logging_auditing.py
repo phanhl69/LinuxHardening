@@ -14,6 +14,7 @@ LOG_ROOT = "/var/log"
 MAX_ENTRIES = 50000
 MAX_LISTED = 40
 SAFE_NAME = re.compile(r"[^A-Za-z0-9._+/-]")
+ID_SEGMENT = re.compile(r"\b(?:user(?:name)?|login|uid)[_-][A-Za-z0-9._-]+", re.I)
 AIDE_COMMAND = re.compile(r"(?:^|[\s/])aide(?:\.wrapper)?\s+(?:[^#\n]*\s)?(?:--check|--update|-C|\$AIDEARGS)\b")
 CRON_TABLES = ("/etc/crontab",)
 CRON_TABLE_DIRS = ("/etc/cron.d",)
@@ -147,7 +148,8 @@ def _rule(relative):
 
 
 def _label(relative):
-    return SAFE_NAME.sub("_", relative)[:200]
+    sanitized = SAFE_NAME.sub("_", relative)
+    return ID_SEGMENT.sub("[redacted-id]", sanitized)[:200]
 
 
 def _identity(host):
@@ -207,7 +209,7 @@ def logfile_access(ctx):
                     continue
                 if meta.kind != "file":
                     continue
-                outside = not host.realpath(path).startswith(LOG_ROOT + "/") and name != "README"
+                outside = not host.realpath(path).startswith(LOG_ROOT + "/") and relative != "README"
             elif meta.kind != "file":
                 continue
             checked += 1
